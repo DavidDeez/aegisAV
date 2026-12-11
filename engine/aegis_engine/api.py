@@ -96,7 +96,7 @@ def create_app(
         lifespan=lifespan,
     )
 
-    # Allow local Tauri webview & local Vite dev server only
+    # Allow local Tauri webview, local Vite dev server, and hosted Cloudflare Workers console
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -107,6 +107,7 @@ def create_app(
             "tauri://localhost",
             "http://tauri.localhost",
             "https://tauri.localhost",
+            "https://aegisav.davidolukayode2.workers.dev",
         ],
         allow_credentials=True,
         allow_methods=["*"],
