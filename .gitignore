@@ -1,0 +1,21 @@
+# Python
+engine/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+*.egg-info/
+
+# Node / UI / Tauri
+ui/node_modules/
+ui/dist/
+ui/src-tauri/target/
+
+# Local runtime state / secrets / logs / reports
+*.db
+*.db-wal
+*.db-shm
+ipc.token
+*.aegisq
+installer/dist/
+.DS_Store
+Thumbs.db

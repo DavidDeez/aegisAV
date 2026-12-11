@@ -1,0 +1,58 @@
+{
+  "version": "1.0.0",
+  "updated_at": "2026-12-11T00:00:00Z",
+  "description": "AEGIS AV local baseline threat intelligence seed database (offline-capable).",
+  "hashes": [
+    {
+      "sha256": "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+      "threat_name": "EICAR-Test-File",
+      "severity": "CONFIRMED MALICIOUS",
+      "source": "aegis_seed_db"
+    },
+    {
+      "sha256": "131f95c51cc819465fa1797f6ccacf9d494aaaff46fa3eac73ae63ffbdfd8267",
+      "threat_name": "EICAR-Test-File-CRLF",
+      "severity": "CONFIRMED MALICIOUS",
+      "source": "aegis_seed_db"
+    },
+    {
+      "sha256": "853b6011f81c2d0fe201adcae047213ff800df8f1ecdf23778a9d3771c1cf712",
+      "threat_name": "AEGIS-SelfTest-Signature",
+      "severity": "CONFIRMED MALICIOUS",
+      "source": "aegis_seed_db"
+    }
+  ],
+  "domains": [
+    {
+      "domain": "malware-test.aegis-local.invalid",
+      "threat_name": "Test.C2.Domain",
+      "severity": "HIGH RISK",
+      "source": "aegis_seed_db"
+    }
+  ],
+  "ips": [
+    {
+      "ip": "198.51.100.250",
+      "threat_name": "Test.C2.Endpoint.RFC5737",
+      "severity": "HIGH RISK",
+      "source": "aegis_seed_db"
+    }
+  ],
+  "suspicious_ransom_extensions": [
+    ".locked",
+    ".encrypted",
+    ".crypt",
+    ".crypted",
+    ".cry",
+    ".enc",
+    ".wncry",
+    ".wcry",
+    ".lockbit",
+    ".blackcat",
+    ".akira",
+    ".rhysida",
+    ".play",
+    ".royal",
+    ".aegis_sim_enc"
+  ]
+}
