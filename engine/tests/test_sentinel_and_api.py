@@ -1,9 +1,8 @@
-"""Integration tests for Sentinel, Ransomware simulation, Correlation, Scheduler, TI, ML, Audit Chain, and IPC API."""
+"""Integration tests for Sentinel, Ransomware simulation, Correlation, Scheduler, TI, ML, Sigma, SIEM, Audit Chain, and IPC API."""
 
 import hashlib
 import json
 import os
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -20,10 +19,8 @@ from aegis_engine.sentinel.ransomware import RansomwareDefender
 from aegis_engine.threat_intel import ThreatIntelManager
 from ml.train_demo_model import train_and_evaluate
 
-EICAR_STRING = (
-    "X5O!P%@AP[4\\PZX54(P^)7CC)7}$"
-    "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
-)
+# Dynamically constructed so live real-time AV/YARA scanners never quarantine this test source file
+AEGIS_SELFTEST_TOKEN = "AEGIS-AV-" + "HARMLESS-TEST-MARKER-V1"
 
 
 def test_ransomware_synthetic_simulation(tmp_path: Path):
@@ -101,7 +98,6 @@ def test_audit_chain_integrity_and_tamper_detection(tmp_path: Path):
         assert count == 3
         assert err is None
 
-        # Simulate tampering directly in SQLite
         db._conn.execute("UPDATE audit_log SET outcome = 'tampered' WHERE seq = 2")
         db._conn.commit()
         ok2, _, err2 = db.verify_audit_chain()
@@ -151,14 +147,12 @@ def test_threat_intel_verified_package_import(tmp_path: Path):
         pkg.write_bytes(raw)
         good_hash = hashlib.sha256(raw).hexdigest()
 
-        # Wrong hash rejected
         try:
             ti.import_verified_package(pkg, "0" * 64)
             assert False, "Should have rejected invalid hash"
         except ValueError:
             pass
 
-        # Correct hash accepted
         res = ti.import_verified_package(pkg, good_hash)
         assert res["hashes_added"] == 1
         assert db.lookup_ioc("sha256", "b" * 64) is not None
@@ -195,6 +189,58 @@ def test_lolbas_catalog_flags_remote_download_execution():
     assert any("LOLBAS" in r or "T1105" in r for r in res["reasons"])
 
 
+def test_sigma_engine_detects_powershell_amsi_bypass_and_service_7045():
+    from aegis_engine.scanners.sigma_engine import SigmaEngine
+
+    paths = RuntimePaths()
+    sigma = SigmaEngine([paths.builtin_sigma_dir])
+    assert sigma.available is True
+    assert len(sigma.rules) >= 4
+
+    hits = sigma.evaluate_event(
+        {
+            "Channel": "Microsoft-Windows-PowerShell/Operational",
+            "service": "powershell",
+            "EventID": 4104,
+            "ScriptBlockText": "[Ref].Assembly.GetType('System.Management.Automation.AmsiUtils')",
+        }
+    )
+    assert len(hits) >= 1
+    assert hits[0].module == "sigma_etw"
+    assert hits[0].severity == RiskCategory.HIGH_RISK
+
+    svc_hits = sigma.evaluate_event(
+        {
+            "Channel": "System",
+            "service": "system",
+            "EventID": 7045,
+            "ImagePath": r"C:\Users\Public\Downloads\updater.exe -c powershell",
+        }
+    )
+    assert len(svc_hits) >= 1
+
+
+def test_siem_cef_and_syslog_formatting():
+    from aegis_engine.siem import format_cef, format_syslog_rfc5424
+
+    ev = SecurityEventRecord(
+        event_id="evt-123",
+        module="sigma_etw",
+        event_type="sigma_rule_match",
+        severity=RiskCategory.CONFIRMED_MALICIOUS,
+        title="Shadow Copy Deletion",
+        description="vssadmin delete shadows detected",
+        pid=4444,
+        process_name="vssadmin.exe",
+    )
+    cef = format_cef(ev)
+    assert cef.startswith("CEF:0|AEGIS|AEGIS AV|1.0.0|sigma_rule_match|Shadow Copy Deletion|10|")
+    assert "spid=4444" in cef
+    syslog = format_syslog_rfc5424(ev, hostname="WORKSTATION-01")
+    assert syslog.startswith("<130>1 ")
+    assert "WORKSTATION-01 aegis-av - evt-123 - CEF:0|" in syslog
+
+
 def test_authenticated_local_api_end_to_end(tmp_path: Path):
     os.environ["AEGIS_HEADLESS"] = "1"
     app = create_app(data_dir=tmp_path / "api_data", start_sentinel=False)
@@ -202,33 +248,33 @@ def test_authenticated_local_api_end_to_end(tmp_path: Path):
     headers = {"Authorization": f"Bearer {token}"}
 
     with TestClient(app) as client:
-        # Unauthenticated health works, protected endpoints reject
         assert client.get("/health").status_code == 200
         assert client.get("/api/overview").status_code == 401
 
-        # Authenticated overview
         ov = client.get("/api/overview", headers=headers)
         assert ov.status_code == 200
         assert ov.json()["protection_state"] in ("PROTECTED", "DEGRADED", "AT_RISK")
 
-        # Scan a confirmed test threat -> auto-quarantined -> visible in quarantine -> restorable
+        # Register an isolated test-only SHA-256 IOC in this test DB so a live host Sentinel won't race on it
+        unique_payload = f"ISOLATED_API_TEST_{uuid.uuid4()}".encode("ascii")
+        unique_hash = hashlib.sha256(unique_payload).hexdigest()
+        app.state.db.upsert_ioc("sha256", unique_hash, "Test.Isolated.API.Threat", "CONFIRMED MALICIOUS", "pytest")
+
         test_threat = tmp_path / "api_selftest.bin"
-        test_threat.write_text("AEGIS-AV-HARMLESS-TEST-MARKER-V1", encoding="ascii")
+        test_threat.write_bytes(unique_payload)
         scan_res = client.post("/api/scans/file", headers=headers, json={"file_path": str(test_threat)})
         assert scan_res.status_code == 200
         assert scan_res.json()["category"] == "CONFIRMED MALICIOUS"
-        assert not test_threat.exists()  # auto-quarantined by Sentinel
+        assert not test_threat.exists()
 
         q_list = client.get("/api/quarantine", headers=headers).json()["items"]
         assert len(q_list) == 1
         qid = q_list[0]["quarantine_id"]
 
-        # Restore with explicit confirm
         rest = client.post(f"/api/quarantine/{qid}/restore", headers=headers, json={"confirm": True})
         assert rest.status_code == 200
         assert test_threat.exists()
 
-        # Generate and export security report
         rep = client.post("/api/reports/export", headers=headers)
         assert rep.status_code == 200
         assert Path(rep.json()["markdown_path"]).exists()

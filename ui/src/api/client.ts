@@ -112,4 +112,5 @@ export const aegisApi = {
   getSettings: () => apiRequest<any>("/api/settings"),
   saveSettings: (cfg: any) =>
     apiRequest<any>("/api/settings", { method: "PUT", body: JSON.stringify(cfg) }),
+  testSiem: () => apiRequest<any>("/api/siem/test", { method: "POST" }),
 };

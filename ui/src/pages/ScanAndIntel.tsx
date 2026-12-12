@@ -198,6 +198,7 @@ export function ScanCenterPage() {
 
 export function ThreatIntelPage() {
   const [ti, setTi] = useState<any>(null);
+  const [iocQuery, setIocQuery] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
 
@@ -318,10 +319,21 @@ export function ThreatIntelPage() {
         </Panel>
       )}
 
-      <Panel title="Active IOC Indicators" subtitle="Verified local indicators">
-        <div className="max-h-64 overflow-y-auto">
+      <Panel
+        title="Active IOC Indicators"
+        subtitle="Verified local indicators"
+        action={
+          <input
+            value={iocQuery}
+            onChange={(e) => setIocQuery(e.target.value)}
+            placeholder="Search IP, hash, threat..."
+            className="px-2.5 py-1.5 rounded-md bg-[#090D16] border border-white/10 text-xs font-mono text-slate-100 w-56 focus:outline-none focus:border-cyan-500"
+          />
+        }
+      >
+        <div className="max-h-72 overflow-y-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#0d1117] text-zinc-400 uppercase">
+            <thead className="bg-[#090D16] text-slate-400 font-mono uppercase text-[10px] sticky top-0">
               <tr>
                 <th className="p-2.5">Type</th>
                 <th className="p-2.5">Indicator</th>
@@ -329,15 +341,25 @@ export function ThreatIntelPage() {
                 <th className="p-2.5">Severity</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {(ti?.iocs || []).map((ioc: any, idx: number) => (
-                <tr key={idx}>
-                  <td className="p-2.5 uppercase text-zinc-400">{ioc.ioc_type}</td>
-                  <td className="p-2.5 font-mono text-zinc-200 truncate max-w-xs">{ioc.value}</td>
-                  <td className="p-2.5 text-zinc-200">{ioc.threat_name}</td>
-                  <td className="p-2.5"><SeverityBadge level={ioc.severity} /></td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-white/[0.06]">
+              {(ti?.iocs || [])
+                .filter((ioc: any) => {
+                  if (!iocQuery.trim()) return true;
+                  const q = iocQuery.toLowerCase();
+                  return (
+                    (ioc.value || "").toLowerCase().includes(q) ||
+                    (ioc.threat_name || "").toLowerCase().includes(q) ||
+                    (ioc.ioc_type || "").toLowerCase().includes(q)
+                  );
+                })
+                .map((ioc: any, idx: number) => (
+                  <tr key={idx} className="hover:bg-white/[0.03] transition duration-150">
+                    <td className="p-2.5 font-mono uppercase text-slate-400">{ioc.ioc_type}</td>
+                    <td className="p-2.5 font-mono text-slate-200 truncate max-w-xs">{ioc.value}</td>
+                    <td className="p-2.5 text-slate-200">{ioc.threat_name}</td>
+                    <td className="p-2.5"><SeverityBadge level={ioc.severity} /></td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>

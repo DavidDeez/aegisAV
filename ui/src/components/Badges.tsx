@@ -1,24 +1,59 @@
 import React from "react";
+import { ShieldCheck, AlertTriangle, ShieldAlert, OctagonAlert, Info } from "lucide-react";
 
+/**
+ * Accessible SOC Severity Badge: always pairs Icon + Text + High-Contrast Color
+ * (never relies on color alone).
+ */
 export function SeverityBadge({ level }: { level: string }) {
   const norm = (level || "CLEAN").toUpperCase();
-  const styles: Record<string, string> = {
-    "CONFIRMED MALICIOUS": "bg-red-500/10 text-red-400 border-red-500/40",
-    "HIGH RISK": "bg-orange-500/10 text-orange-400 border-orange-500/40",
-    SUSPICIOUS: "bg-amber-500/10 text-amber-300 border-amber-500/40",
-    INFORMATIONAL: "bg-sky-500/10 text-sky-300 border-sky-500/40",
-    CLEAN: "bg-emerald-500/10 text-emerald-400 border-emerald-500/35",
-    PROTECTED: "bg-emerald-500/10 text-emerald-400 border-emerald-500/35",
-    DEGRADED: "bg-amber-500/10 text-amber-300 border-amber-500/40",
-    AT_RISK: "bg-red-500/10 text-red-400 border-red-500/40",
+  const config: Record<string, { cls: string; Icon: React.ComponentType<{ className?: string }> }> = {
+    "CONFIRMED MALICIOUS": {
+      cls: "bg-red-500/15 text-red-300 border-red-500/45",
+      Icon: OctagonAlert,
+    },
+    AT_RISK: {
+      cls: "bg-red-500/15 text-red-300 border-red-500/45",
+      Icon: OctagonAlert,
+    },
+    "HIGH RISK": {
+      cls: "bg-orange-500/15 text-orange-300 border-orange-500/45",
+      Icon: ShieldAlert,
+    },
+    SUSPICIOUS: {
+      cls: "bg-amber-500/15 text-amber-200 border-amber-500/45",
+      Icon: AlertTriangle,
+    },
+    DEGRADED: {
+      cls: "bg-amber-500/15 text-amber-200 border-amber-500/45",
+      Icon: AlertTriangle,
+    },
+    INFORMATIONAL: {
+      cls: "bg-sky-500/15 text-sky-300 border-sky-500/45",
+      Icon: Info,
+    },
+    CLEAN: {
+      cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+      Icon: ShieldCheck,
+    },
+    PROTECTED: {
+      cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+      Icon: ShieldCheck,
+    },
   };
+
+  const entry = config[norm] || {
+    cls: "bg-slate-800/80 text-slate-300 border-white/10",
+    Icon: Info,
+  };
+  const Icon = entry.Icon;
+
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider border ${
-        styles[norm] || "bg-zinc-900 text-zinc-400 border-zinc-700"
-      }`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider border ${entry.cls}`}
     >
-      {norm}
+      <Icon className="w-3 h-3 shrink-0" />
+      <span>{norm}</span>
     </span>
   );
 }
@@ -35,11 +70,11 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-md bg-[#0f1319] border border-[#1e2530] overflow-hidden">
-      <div className="px-4 py-3 border-b border-[#1e2530] bg-[#121720] flex items-center justify-between gap-4">
+    <section className="rounded-lg bg-[#101622] border border-white/[0.08] overflow-hidden">
+      <div className="px-4 py-3 border-b border-white/[0.08] bg-[#131B2E]/60 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">{title}</h3>
-          {subtitle && <p className="text-[11px] text-zinc-500 mt-0.5">{subtitle}</p>}
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-100">{title}</h3>
+          {subtitle && <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -63,13 +98,20 @@ export function StatCard({
     emerald: "text-emerald-400",
     amber: "text-amber-300",
     red: "text-red-400",
-    neutral: "text-zinc-100",
+    neutral: "text-slate-100",
+  }[tone];
+  const bar = {
+    emerald: "bg-emerald-500",
+    amber: "bg-amber-400",
+    red: "bg-red-500",
+    neutral: "bg-cyan-500/70",
   }[tone];
   return (
-    <div className="rounded-md bg-[#0f1319] border border-[#1e2530] p-4">
-      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">{label}</div>
+    <div className="rounded-lg bg-[#101622] border border-white/[0.08] hover:border-white/[0.15] transition duration-150 p-4 relative overflow-hidden">
+      <div className={`absolute top-0 left-0 right-0 h-[2px] ${bar} opacity-75`} />
+      <div className="text-[10px] font-mono uppercase tracking-widest text-slate-400">{label}</div>
       <div className={`text-2xl font-mono font-semibold tabular-nums mt-1.5 ${accent}`}>{value}</div>
-      {sub && <div className="text-[11px] text-zinc-500 mt-1 truncate">{sub}</div>}
+      {sub && <div className="text-[11px] text-slate-400 mt-1 truncate">{sub}</div>}
     </div>
   );
 }

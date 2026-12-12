@@ -1,0 +1,86 @@
+title: PowerShell Encoded or AMSI Bypass ScriptBlock
+id: aegis-sigma-ps-4104-001
+status: stable
+description: Detects suspicious PowerShell ScriptBlock execution (Event ID 4104) containing AMSI bypass, download cradles, or hidden encoded execution.
+author: AEGIS Security Engineering (SigmaHQ-compatible)
+logsource:
+  product: windows
+  service: powershell
+detection:
+  selection_amsi:
+    ScriptBlockText|contains:
+      - "AmsiUtils"
+      - "amsiInitFailed"
+      - "AmsiScanBuffer"
+  selection_cradle:
+    ScriptBlockText|contains|all:
+      - "DownloadString"
+      - "Net.WebClient"
+  condition: selection_amsi or selection_cradle
+level: high
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.defense_evasion
+  - attack.t1562.001
+---
+title: Suspicious Windows Service Installation (Event 7045)
+id: aegis-sigma-svc-7045-002
+status: stable
+description: Detects newly installed Windows services referencing PowerShell, cmd, Temp, or Downloads paths.
+author: AEGIS Security Engineering (SigmaHQ-compatible)
+logsource:
+  product: windows
+  service: system
+detection:
+  selection_event:
+    EventID: 7045
+  selection_path:
+    ImagePath|contains:
+      - "powershell"
+      - "cmd.exe /c"
+      - "\\Temp\\"
+      - "\\Downloads\\"
+      - "mshta"
+      - "certutil"
+  condition: selection_event and selection_path
+level: high
+tags:
+  - attack.persistence
+  - attack.t1543.003
+---
+title: Shadow Copy Deletion Command in Event Telemetry
+id: aegis-sigma-ransom-vss-003
+status: stable
+description: Detects Volume Shadow Copy or backup catalog deletion attempts indicative of ransomware preparation.
+author: AEGIS Security Engineering (SigmaHQ-compatible)
+logsource:
+  product: windows
+detection:
+  selection_vss:
+    Message|contains:
+      - "vssadmin delete shadows"
+      - "wmic shadowcopy delete"
+      - "wbadmin delete catalog"
+      - "bcdedit /set {default} recoveryenabled no"
+  condition: selection_vss
+level: critical
+tags:
+  - attack.impact
+  - attack.t1490
+---
+title: Windows Defender Malware Detection Event (1116)
+id: aegis-sigma-defender-1116-004
+status: stable
+description: Correlates native Windows Defender real-time malware detection events into AEGIS Sentinel.
+author: AEGIS Security Engineering (SigmaHQ-compatible)
+logsource:
+  product: windows
+  service: windefend
+detection:
+  selection:
+    EventID: 1116
+  condition: selection
+level: critical
+tags:
+  - attack.execution

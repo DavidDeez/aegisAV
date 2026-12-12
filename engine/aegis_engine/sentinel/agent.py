@@ -35,9 +35,11 @@ from aegis_engine.scanners.hash_scanner import HashScanner
 from aegis_engine.scanners.heuristic import HeuristicScanner
 from aegis_engine.scanners.ml_classifier import MLPEClassifierScanner
 from aegis_engine.scanners.orchestrator import ScanOrchestrator
+from aegis_engine.scanners.sigma_engine import SigmaEngine
 from aegis_engine.scanners.static_pe import StaticPEScanner
 from aegis_engine.scanners.yara_scanner import YaraScanner
 from aegis_engine.scheduler import AegisScheduler
+from aegis_engine.sentinel.etw_collector import WindowsEventCollector
 from aegis_engine.sentinel.fs_monitor import FilesystemMonitor
 from aegis_engine.sentinel.investigator import EventCorrelator, collect_file_forensics
 from aegis_engine.sentinel.network_monitor import NetworkMonitor
@@ -45,6 +47,7 @@ from aegis_engine.sentinel.persistence import PersistenceInspector
 from aegis_engine.sentinel.process_monitor import ProcessMonitor
 from aegis_engine.sentinel.ransomware import RansomwareDefender
 from aegis_engine.feeds import OpenSourceFeedSyncer
+from aegis_engine.siem import SiemForwarder
 from aegis_engine.threat_intel import ThreatIntelManager
 
 logger = logging.getLogger(__name__)
@@ -97,6 +100,9 @@ class AegisSentinel:
         self.process_monitor = ProcessMonitor(lolbas_catalog=self.feed_syncer.load_lolbas_catalog())
         self.persistence = PersistenceInspector(db)
         self.network_monitor = NetworkMonitor(db)
+        self.sigma_engine = SigmaEngine([paths.builtin_sigma_dir, paths.ti_dir / "sigma_community"])
+        self.etw_collector = WindowsEventCollector()
+        self.siem = SiemForwarder(config.siem)
         self.correlator = EventCorrelator(db)
 
         ignore_prefixes = [str(paths.data_dir)]
@@ -156,6 +162,7 @@ class AegisSentinel:
         self.scheduler.config = new_config
         self.notifier.enabled = new_config.protection.notifications_enabled
         self.ml_scanner.enabled = new_config.protection.ml_scoring_enabled
+        self.siem.update_settings(new_config.siem)
         save_config(self.paths, new_config)
         self.db.append_audit("user", "update_config", "saved")
         return self.config
@@ -206,6 +213,7 @@ class AegisSentinel:
         incident = self.correlator.correlate(event)
         event.incident_id = incident.incident_id
         self.db.record_event(event)
+        self.siem.forward_async(event)
 
         # Deterministic policy: ONLY auto-quarantine CONFIRMED MALICIOUS with non-ML confirmation
         if (
@@ -257,6 +265,7 @@ class AegisSentinel:
         incident = self.correlator.correlate(event)
         event.incident_id = incident.incident_id
         self.db.record_event(event)
+        self.siem.forward_async(event)
 
         actions_taken: list[str] = []
         if (
@@ -293,6 +302,11 @@ class AegisSentinel:
                 if self.config.protection.network_monitoring:
                     for ev in self.network_monitor.scan_for_anomalies():
                         self.ingest_security_event(ev)
+
+                if self.etw_collector.available and self.sigma_engine.available:
+                    for raw_ev in self.etw_collector.poll_new_events():
+                        for hit in self.sigma_engine.evaluate_event(raw_ev):
+                            self.ingest_security_event(hit)
             except Exception as exc:
                 logger.debug("Sentinel loop tick error: %s", exc)
 
@@ -397,6 +411,9 @@ class AegisSentinel:
                 "process_monitor": self.config.protection.process_monitoring,
                 "persistence_monitor": self.config.protection.persistence_monitoring,
                 "network_monitor": self.config.protection.network_monitoring,
+                "sigma_engine": self.sigma_engine.available,
+                "etw_event_log": self.etw_collector.available,
+                "siem_forwarder": self.config.siem.enabled,
                 "windows_defender": defender_status.available,
             },
             "system_health": {

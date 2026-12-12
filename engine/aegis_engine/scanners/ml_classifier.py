@@ -21,6 +21,11 @@ try:
 except ImportError:
     np = None
 
+try:
+    import onnxruntime as ort  # type: ignore
+except ImportError:
+    ort = None
+
 FEATURE_NAMES = [
     "num_sections",
     "max_section_entropy",
@@ -62,27 +67,42 @@ class MLPEClassifierScanner(ScannerPlugin):
     def __init__(self, model_dir: Path, enabled: bool = True) -> None:
         self.model_dir = model_dir
         self.enabled = enabled
+        self.onnx_path = model_dir / "pe_classifier.onnx"
         self.model_path = model_dir / "pe_classifier.pkl"
         self.metrics_path = model_dir / "pe_classifier_metrics.json"
+        self._onnx_session: Any = None
         self._model: Any = None
+        self.runtime_backend: str = "none"
         self.metrics: dict[str, Any] = {}
         self.load_model()
 
     @property
     def available(self) -> bool:
-        return self.enabled and np is not None and self._model is not None
+        return self.enabled and np is not None and (self._onnx_session is not None or self._model is not None)
 
     def load_model(self) -> bool:
+        self._onnx_session = None
         self._model = None
+        self.runtime_backend = "none"
         if self.metrics_path.exists():
             try:
                 self.metrics = json.loads(self.metrics_path.read_text(encoding="utf-8"))
             except Exception:
                 self.metrics = {}
+        if ort is not None and self.onnx_path.exists():
+            try:
+                self._onnx_session = ort.InferenceSession(
+                    str(self.onnx_path), providers=["CPUExecutionProvider"]
+                )
+                self.runtime_backend = "onnxruntime"
+                return True
+            except Exception:
+                self._onnx_session = None
         if self.model_path.exists():
             try:
                 with open(self.model_path, "rb") as f:
                     self._model = pickle.load(f)
+                self.runtime_backend = "scikit-learn"
                 return True
             except Exception:
                 self._model = None
@@ -99,12 +119,23 @@ class MLPEClassifierScanner(ScannerPlugin):
 
         vec = extract_feature_vector(pe_features)
         try:
-            arr = np.array([vec], dtype=float)
-            proba = float(self._model.predict_proba(arr)[0][1])
+            if self._onnx_session is not None:
+                arr = np.array([vec], dtype=np.float32)
+                inp_name = self._onnx_session.get_inputs()[0].name
+                outputs = self._onnx_session.run(None, {inp_name: arr})
+                probs = outputs[1][0] if len(outputs) > 1 else outputs[0][0]
+                proba = float(probs[1] if isinstance(probs, (dict, list, tuple, np.ndarray)) else probs)
+            else:
+                arr = np.array([vec], dtype=float)
+                proba = float(self._model.predict_proba(arr)[0][1])
         except Exception:
             return result
 
-        result.metadata = {"malicious_probability": round(proba, 4), "advisory_only": True}
+        result.metadata = {
+            "malicious_probability": round(proba, 4),
+            "backend": self.runtime_backend,
+            "advisory_only": True,
+        }
 
         # Advisory scoring only: capped at 35 points so ML alone can NEVER reach CONFIRMED MALICIOUS
         if proba >= 0.80:

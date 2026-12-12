@@ -328,8 +328,18 @@ class ScanOrchestrator:
                 return self._active_job.model_copy()
         return None
 
-    def _enumerate_files(self, targets: list[str], max_files: int = 250_000) -> list[Path]:
+    def _enumerate_files(
+        self,
+        targets: list[str],
+        mode: ScanMode = ScanMode.CUSTOM,
+        max_files: int = 250_000,
+    ) -> list[Path]:
         files: list[Path] = []
+        skip_dirs = {"$recycle.bin", "system volume information"}
+        if mode == ScanMode.QUICK:
+            # Skip massive developer dependency caches during Quick Scans so they finish in seconds
+            skip_dirs |= {"node_modules", ".venv", "venv", ".git", "__pycache__", "target", ".pytest_cache"}
+
         for t in targets:
             p = Path(t)
             if p.is_file():
@@ -338,10 +348,12 @@ class ScanOrchestrator:
                 for root, dirs, filenames in os.walk(p, onerror=lambda _: None):
                     if self._cancel_event.is_set():
                         return files
-                    # Skip noisy virtual/git directories during broad scans
-                    dirs[:] = [d for d in dirs if d.lower() not in ("$recycle.bin", "system volume information")]
+                    dirs[:] = [d for d in dirs if d.lower() not in skip_dirs]
                     for fn in filenames:
                         files.append(Path(root) / fn)
+                        if len(files) % 500 == 0 and self._active_job:
+                            with self._job_lock:
+                                self._active_job.files_total_estimate = len(files)
                         if len(files) >= max_files:
                             return files
         return files
@@ -351,7 +363,7 @@ class ScanOrchestrator:
         try:
             job = self._active_job
             assert job is not None
-            files = self._enumerate_files(job.targets)
+            files = self._enumerate_files(job.targets, mode=job.mode)
             with self._job_lock:
                 job.files_total_estimate = len(files)
                 self.db.upsert_scan(job)

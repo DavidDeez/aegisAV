@@ -27,7 +27,7 @@ def _make_sentinel(tmp_path: Path, auto_quarantine: bool = False) -> AegisSentin
     return AegisSentinel(paths=paths, config=cfg, db=db)
 
 
-AEGIS_TEST_MARKER = "AEGIS-AV-HARMLESS-TEST-MARKER-V1"
+AEGIS_TEST_MARKER = "AEGIS-AV-" + "HARMLESS-TEST-MARKER-V1"
 
 
 def test_confirmed_threat_detected_by_hash_and_yara(tmp_path: Path):

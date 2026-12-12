@@ -31,18 +31,38 @@ type NavKey =
   | "reports"
   | "settings";
 
-const NAV_ITEMS: { key: NavKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: "overview", label: "Overview", icon: Shield },
-  { key: "protection", label: "Protection", icon: ShieldCheck },
-  { key: "scans", label: "Scan Center", icon: ScanSearch },
-  { key: "intel", label: "Threat Intelligence", icon: Database },
-  { key: "processes", label: "Process Monitor", icon: Cpu },
-  { key: "network", label: "Network Monitor", icon: Network },
-  { key: "ransomware", label: "Ransomware Defence", icon: Lock },
-  { key: "quarantine", label: "Quarantine", icon: Archive },
-  { key: "reports", label: "Security Reports", icon: FileText },
-  { key: "settings", label: "Settings", icon: Settings },
+const NAV_GROUPS: {
+  group: string;
+  items: { key: NavKey; label: string; icon: React.ComponentType<{ className?: string }> }[];
+}[] = [
+  {
+    group: "COMMAND",
+    items: [
+      { key: "overview", label: "Overview", icon: Shield },
+      { key: "protection", label: "Protection", icon: ShieldCheck },
+      { key: "scans", label: "Scan Center", icon: ScanSearch },
+    ],
+  },
+  {
+    group: "DETECTION & HUNTING",
+    items: [
+      { key: "intel", label: "Threat Intelligence", icon: Database },
+      { key: "processes", label: "Process Monitor", icon: Cpu },
+      { key: "network", label: "Network Monitor", icon: Network },
+      { key: "ransomware", label: "Ransomware Defence", icon: Lock },
+    ],
+  },
+  {
+    group: "CONTAINMENT & SYSTEM",
+    items: [
+      { key: "quarantine", label: "Quarantine", icon: Archive },
+      { key: "reports", label: "Security Reports", icon: FileText },
+      { key: "settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
+
+const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function App() {
   const [nav, setNav] = useState<NavKey>("overview");
@@ -123,64 +143,91 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#090c10] text-zinc-100">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 bg-[#0d1117] border-r border-zinc-800/80 flex flex-col">
-        <div className="px-5 py-5 border-b border-zinc-800/80 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
-            <Shield className="w-5 h-5 text-emerald-400" />
+    <div className="min-h-screen flex bg-[#090D16] text-slate-100">
+      {/* SOC Command Sidebar */}
+      <aside className="w-64 shrink-0 bg-[#0D1320] border-r border-white/[0.08] flex flex-col">
+        <div className="px-4 py-4 border-b border-white/[0.08] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/35 flex items-center justify-center">
+            <Shield className="w-5 h-5 text-cyan-400" />
           </div>
           <div>
-            <div className="text-sm font-bold tracking-wider text-white">AEGIS AV</div>
-            <div className="text-[11px] text-zinc-400">Autonomous Endpoint Guard</div>
+            <div className="text-sm font-bold tracking-wider text-slate-100">AEGIS AV</div>
+            <div className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Endpoint EDR Console</div>
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
-            const active = nav === key;
-            return (
-              <button
-                key={key}
-                onClick={() => setNav(key)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium transition ${
-                  active
-                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 border border-transparent"
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${active ? "text-emerald-400" : "text-zinc-500"}`} />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 p-3 space-y-5 overflow-y-auto">
+          {NAV_GROUPS.map(({ group, items }) => (
+            <div key={group} className="space-y-1">
+              <div className="px-3 text-[10px] font-mono font-semibold uppercase tracking-widest text-slate-500">
+                {group}
+              </div>
+              {items.map(({ key, label, icon: Icon }) => {
+                const active = nav === key;
+                const qCount = key === "quarantine" ? overview?.quarantined_count || 0 : 0;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setNav(key)}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 ${
+                      active
+                        ? "bg-cyan-500/15 text-cyan-200 border border-cyan-500/35"
+                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 border border-transparent"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${active ? "text-cyan-400" : "text-slate-500"}`} />
+                      <span>{label}</span>
+                    </span>
+                    {qCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-[10px] font-mono text-red-300 tabular-nums">
+                        {qCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="p-4 border-t border-zinc-800/80 text-[11px] text-zinc-500">
-          <div>Local IPC: 127.0.0.1:17842</div>
-          <div className="mt-0.5">Offline-first • Zero SaaS</div>
+        <div className="p-4 border-t border-white/[0.08] font-mono text-[10px] text-slate-400 space-y-0.5">
+          <div>IPC: 127.0.0.1:17842</div>
+          <div className="text-slate-500">OFFLINE-FIRST • ZERO SAAS</div>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 px-6 border-b border-zinc-800/80 bg-[#0d1117]/70 backdrop-blur flex items-center justify-between">
-          <h1 className="text-sm font-semibold text-zinc-100">
-            {NAV_ITEMS.find((n) => n.key === nav)?.label}
-          </h1>
+        <header className="h-14 px-6 border-b border-white/[0.08] bg-[#0D1320]/80 backdrop-blur flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h1 className="text-sm font-semibold tracking-wide text-slate-100">
+              {ALL_NAV_ITEMS.find((n) => n.key === nav)?.label}
+            </h1>
+            {overview?.protection_state && (
+              <span className="hidden sm:inline-block text-[10px] font-mono text-slate-400 border-l border-white/10 pl-3">
+                STATE: <strong className={overview.protection_state === "PROTECTED" ? "text-emerald-400" : overview.protection_state === "AT_RISK" ? "text-red-400" : "text-amber-300"}>{overview.protection_state}</strong>
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-4 text-xs">
             <a
               href={releaseInfo.downloadUrl}
               target={releaseInfo.isDirectExe ? undefined : "_blank"}
               rel="noreferrer"
-              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold inline-flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 rounded-md bg-cyan-600 hover:bg-cyan-500 text-white font-semibold inline-flex items-center gap-1.5 transition duration-150"
             >
               <Download className="w-3.5 h-3.5" />
               Download Windows .exe
             </a>
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
-              <span className="text-zinc-400">{authError ? "Engine Disconnected" : "Sentinel Connected"}</span>
+            <div className="flex items-center gap-2 font-mono text-[11px]">
+              <span className="relative flex h-2 w-2">
+                {!authError && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />}
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
+              </span>
+              <span className={authError ? "text-slate-400" : "text-emerald-300"}>
+                {authError ? "DISCONNECTED" : "SENTINEL LIVE"}
+              </span>
             </div>
           </div>
         </header>

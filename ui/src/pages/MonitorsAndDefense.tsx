@@ -5,6 +5,8 @@ import { Panel, SeverityBadge } from "../components/Badges";
 
 export function ProcessMonitorPage() {
   const [procs, setProcs] = useState<any[]>([]);
+  const [query, setQuery] = useState("");
+  const [riskyOnly, setRiskyOnly] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = async () => {
@@ -23,21 +25,50 @@ export function ProcessMonitorPage() {
     load();
   };
 
+  const filtered = procs.filter((p) => {
+    if (riskyOnly && p.risk_category === "CLEAN") return false;
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return (
+      String(p.pid).includes(q) ||
+      (p.name || "").toLowerCase().includes(q) ||
+      (p.cmdline || "").toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="space-y-4">
-      {msg && <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-amber-300">{msg}</div>}
+      {msg && <div className="p-3 rounded-md bg-[#131B2E] border border-white/10 text-xs font-mono text-amber-300">{msg}</div>}
       <Panel
-        title="Live Windows Process Monitor"
-        subtitle="Parent-child ancestry & suspicious PowerShell/LOLBin inspection"
+        title={`Live Windows Process Monitor (${filtered.length} / ${procs.length})`}
+        subtitle="Parent-child ancestry, LOLBAS catalog (251 binaries) & command-line inspection"
         action={
-          <button onClick={load} className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-100 flex items-center gap-1.5">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter PID, name, cmdline..."
+              className="px-2.5 py-1.5 rounded-md bg-[#090D16] border border-white/10 text-xs font-mono text-slate-100 w-52 focus:outline-none focus:border-cyan-500"
+            />
+            <button
+              onClick={() => setRiskyOnly((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-mono border transition duration-150 ${
+                riskyOnly
+                  ? "bg-amber-500/20 text-amber-200 border-amber-500/45"
+                  : "bg-[#090D16] text-slate-400 border-white/10 hover:text-slate-200"
+              }`}
+            >
+              {riskyOnly ? "RISKY ONLY" : "ALL"}
+            </button>
+            <button onClick={load} className="px-3 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-100 flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         }
       >
         <div className="max-h-[600px] overflow-y-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#0d1117] text-zinc-400 uppercase sticky top-0">
+            <thead className="bg-[#090D16] text-slate-400 font-mono uppercase text-[10px] sticky top-0">
               <tr>
                 <th className="p-2.5">PID</th>
                 <th className="p-2.5">Process</th>
@@ -47,18 +78,18 @@ export function ProcessMonitorPage() {
                 <th className="p-2.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {procs.map((p) => (
-                <tr key={p.pid} className="hover:bg-zinc-900/40">
-                  <td className="p-2.5 font-mono text-zinc-400">{p.pid}</td>
-                  <td className="p-2.5 font-semibold text-zinc-100">{p.name}</td>
-                  <td className="p-2.5 text-zinc-300">{p.memory_mb} MB</td>
+            <tbody className="divide-y divide-white/[0.06]">
+              {filtered.map((p) => (
+                <tr key={p.pid} className="hover:bg-white/[0.03] transition duration-150">
+                  <td className="p-2.5 font-mono tabular-nums text-slate-400">{p.pid}</td>
+                  <td className="p-2.5 font-semibold text-slate-100">{p.name}</td>
+                  <td className="p-2.5 font-mono tabular-nums text-slate-300">{p.memory_mb} MB</td>
                   <td className="p-2.5"><SeverityBadge level={p.risk_category} /></td>
-                  <td className="p-2.5 font-mono text-zinc-400 truncate max-w-md">{p.cmdline || p.exe || "-"}</td>
+                  <td className="p-2.5 font-mono text-slate-400 truncate max-w-md">{p.cmdline || p.exe || "-"}</td>
                   <td className="p-2.5 text-right">
                     <button
                       onClick={() => killProc(p.pid, p.name)}
-                      className="px-2 py-1 rounded bg-red-950/60 hover:bg-red-800/70 border border-red-500/30 text-red-300 inline-flex items-center gap-1"
+                      className="px-2 py-1 rounded bg-red-500/15 hover:bg-red-500/30 border border-red-500/35 text-red-300 inline-flex items-center gap-1 transition duration-150"
                     >
                       <OctagonX className="w-3 h-3" /> End
                     </button>
@@ -75,6 +106,8 @@ export function ProcessMonitorPage() {
 
 export function NetworkMonitorPage() {
   const [conns, setConns] = useState<any[]>([]);
+  const [query, setQuery] = useState("");
+  const [riskyOnly, setRiskyOnly] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = async () => {
@@ -92,21 +125,50 @@ export function NetworkMonitorPage() {
     load();
   };
 
+  const filtered = conns.filter((c) => {
+    if (riskyOnly && c.risk_category === "CLEAN") return false;
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return (
+      (c.process_name || "").toLowerCase().includes(q) ||
+      (c.remote_address || "").toLowerCase().includes(q) ||
+      (c.local_address || "").toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="space-y-4">
-      {msg && <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-amber-300">{msg}</div>}
+      {msg && <div className="p-3 rounded-md bg-[#131B2E] border border-white/10 text-xs font-mono text-amber-300">{msg}</div>}
       <Panel
-        title="Active Network Connections & Windows Firewall Control"
-        subtitle="Process-to-socket inventory with evidence-based IOC matching and reversible IP blocks"
+        title={`Active Network Connections (${filtered.length} / ${conns.length})`}
+        subtitle="Process-to-socket inventory matched against 2,500+ Feodo & IPsum IOCs + Windows Firewall control"
         action={
-          <button onClick={load} className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-100 flex items-center gap-1.5">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter process or IP..."
+              className="px-2.5 py-1.5 rounded-md bg-[#090D16] border border-white/10 text-xs font-mono text-slate-100 w-48 focus:outline-none focus:border-cyan-500"
+            />
+            <button
+              onClick={() => setRiskyOnly((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-md text-[11px] font-mono border transition duration-150 ${
+                riskyOnly
+                  ? "bg-amber-500/20 text-amber-200 border-amber-500/45"
+                  : "bg-[#090D16] text-slate-400 border-white/10 hover:text-slate-200"
+              }`}
+            >
+              {riskyOnly ? "RISKY ONLY" : "ALL"}
+            </button>
+            <button onClick={load} className="px-3 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-100 flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         }
       >
         <div className="max-h-[600px] overflow-y-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#0d1117] text-zinc-400 uppercase sticky top-0">
+            <thead className="bg-[#090D16] text-slate-400 font-mono uppercase text-[10px] sticky top-0">
               <tr>
                 <th className="p-2.5">Process (PID)</th>
                 <th className="p-2.5">Local</th>
@@ -116,19 +178,19 @@ export function NetworkMonitorPage() {
                 <th className="p-2.5 text-right">Firewall</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {conns.map((c, idx) => (
-                <tr key={idx} className="hover:bg-zinc-900/40">
-                  <td className="p-2.5 font-medium text-zinc-200">{c.process_name} ({c.pid})</td>
-                  <td className="p-2.5 font-mono text-zinc-400">{c.local_address}</td>
-                  <td className="p-2.5 font-mono text-zinc-200">{c.remote_address || "-"}</td>
-                  <td className="p-2.5 text-zinc-400">{c.status}</td>
+            <tbody className="divide-y divide-white/[0.06]">
+              {filtered.map((c, idx) => (
+                <tr key={idx} className="hover:bg-white/[0.03] transition duration-150">
+                  <td className="p-2.5 font-medium text-slate-100">{c.process_name} <span className="font-mono text-slate-400">({c.pid})</span></td>
+                  <td className="p-2.5 font-mono text-slate-400">{c.local_address}</td>
+                  <td className="p-2.5 font-mono text-slate-200">{c.remote_address || "-"}</td>
+                  <td className="p-2.5 font-mono text-slate-400">{c.status}</td>
                   <td className="p-2.5"><SeverityBadge level={c.risk_category} /></td>
                   <td className="p-2.5 text-right">
                     {c.remote_ip && (
                       <button
                         onClick={() => toggleBlock(c.remote_ip, c.blocked)}
-                        className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 inline-flex items-center gap-1"
+                        className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 inline-flex items-center gap-1 transition duration-150"
                       >
                         <Ban className="w-3 h-3 text-red-400" /> {c.blocked ? "Unblock" : "Block IP"}
                       </button>

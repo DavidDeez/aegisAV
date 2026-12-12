@@ -237,14 +237,17 @@ def create_app(
                 clamav_available=sentinel.clamav_scanner.available,
             ),
             "lolbas_count": len(sentinel.process_monitor.lolbas_catalog),
+            "sigma_rules_count": len(sentinel.sigma_engine.rules),
             "community_sources": [
                 {"name": "Neo23x0/signature-base", "type": "YARA Rules", "url": "https://github.com/Neo23x0/signature-base"},
                 {"name": "LOLBAS-Project/LOLBAS", "type": "Windows LOLBins Catalog", "url": "https://github.com/LOLBAS-Project/LOLBAS"},
                 {"name": "abuse.ch Feodo Tracker", "type": "Botnet C2 IP Blocklist", "url": "https://feodotracker.abuse.ch/"},
                 {"name": "stamparm/ipsum", "type": "High-Confidence Malicious IPs (L5+)", "url": "https://github.com/stamparm/ipsum"},
+                {"name": "SigmaHQ/sigma", "type": "Windows Event/ETW Detection Rules", "url": "https://github.com/SigmaHQ/sigma"},
             ],
             "ml_model": {
                 "available": sentinel.ml_scanner.available,
+                "backend": sentinel.ml_scanner.runtime_backend,
                 "metrics": sentinel.ml_scanner.metrics,
             },
             "iocs": db.list_iocs(limit=200),
@@ -373,5 +376,20 @@ def create_app(
     def put_settings(new_cfg: AegisConfig) -> dict[str, Any]:
         updated = sentinel.update_config(new_cfg)
         return updated.model_dump()
+
+    @app.post("/api/siem/test", dependencies=[Depends(verify_auth)])
+    def test_siem_forwarding() -> dict[str, Any]:
+        import uuid
+        from aegis_engine.models import RiskCategory, SecurityEventRecord
+
+        ev = SecurityEventRecord(
+            event_id=str(uuid.uuid4()),
+            module="siem",
+            event_type="siem_connectivity_test",
+            severity=RiskCategory.INFORMATIONAL,
+            title="AEGIS AV SIEM Connectivity Test",
+            description="Verification event sent from AEGIS AV Enterprise EDR console.",
+        )
+        return sentinel.siem.forward_sync(ev)
 
     return app

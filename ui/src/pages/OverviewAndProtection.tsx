@@ -44,7 +44,7 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
         </div>
         <div className="text-right text-xs text-zinc-400 shrink-0">
           <div>Sentinel: <span className={overview.sentinel_running ? "text-emerald-400 font-semibold" : "text-red-400"}>{overview.sentinel_running ? "ACTIVE" : "STOPPED"}</span></div>
-          <div className="mt-1">Windows {overview.compatibility?.windows_edition} (Build {overview.compatibility?.build_number})</div>
+          <div className="mt-1">{overview.compatibility?.windows_edition} (Build {overview.compatibility?.build_number})</div>
           <div className="mt-1">Engine RAM: {overview.system_health?.aegis_memory_mb} MB</div>
         </div>
       </div>

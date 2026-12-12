@@ -69,12 +69,22 @@ class ProtectionSettings(BaseModel):
     exclusions: list[str] = Field(default_factory=list)
 
 
+class SiemSettings(BaseModel):
+    enabled: bool = False
+    syslog_host: str = ""
+    syslog_port: int = Field(default=514, ge=1, le=65535)
+    syslog_protocol: str = "udp"  # udp | tcp
+    webhook_url: str = ""
+    webhook_bearer_token: str = ""
+
+
 class AegisConfig(BaseModel):
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=17842, ge=1024, le=65535)
     log_level: str = "INFO"
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     protection: ProtectionSettings = Field(default_factory=ProtectionSettings)
+    siem: SiemSettings = Field(default_factory=SiemSettings)
 
     @classmethod
     def default_monitored_dirs(cls) -> list[str]:
@@ -118,6 +128,7 @@ class RuntimePaths:
         self.ml_dir = self.data_dir / "ml_models"
         self.package_root = get_package_root()
         self.builtin_yara_dir = self.package_root / "rules" / "yara"
+        self.builtin_sigma_dir = self.package_root / "rules" / "sigma"
         self.builtin_ti_seed = self.package_root / "data" / "threat_intel_seed.json"
 
     def ensure_directories(self) -> None:

@@ -250,6 +250,63 @@ export function SettingsPage() {
           />
         </div>
       </Panel>
+
+      <Panel
+        title="Enterprise SIEM Forwarding (Syslog / CEF / Webhook)"
+        subtitle="Stream correlated security events to Splunk, Elastic, Wazuh, or Microsoft Sentinel"
+        action={
+          <button
+            onClick={async () => {
+              const res = await aegisApi.testSiem();
+              setSaved(res.sent ? "Test CEF/JSON event delivered to SIEM." : `SIEM test not delivered: ${res.reason || JSON.stringify(res)}`);
+            }}
+            className="px-3 py-1.5 rounded bg-[#1a222d] hover:bg-[#242f3d] border border-[#2a3444] text-xs text-zinc-200"
+          >
+            Send Test Event
+          </button>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <label className="flex items-center justify-between p-3 rounded bg-[#0a0d12] border border-[#1e2530] cursor-pointer">
+            <span className="text-zinc-200">Enable SIEM Event Forwarding</span>
+            <input
+              type="checkbox"
+              checked={!!cfg.siem?.enabled}
+              onChange={() => setCfg({ ...cfg, siem: { ...cfg.siem, enabled: !cfg.siem?.enabled } })}
+              className="accent-emerald-500 w-4 h-4"
+            />
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input
+              value={cfg.siem?.syslog_host || ""}
+              onChange={(e) => setCfg({ ...cfg, siem: { ...cfg.siem, syslog_host: e.target.value } })}
+              placeholder="Syslog Host (e.g. 10.0.0.50)"
+              className="px-3 py-2 rounded bg-[#0a0d12] border border-[#2a3444] font-mono text-zinc-100"
+            />
+            <input
+              type="number"
+              value={cfg.siem?.syslog_port || 514}
+              onChange={(e) => setCfg({ ...cfg, siem: { ...cfg.siem, syslog_port: Number(e.target.value) } })}
+              placeholder="Port (514)"
+              className="px-3 py-2 rounded bg-[#0a0d12] border border-[#2a3444] font-mono text-zinc-100"
+            />
+            <select
+              value={cfg.siem?.syslog_protocol || "udp"}
+              onChange={(e) => setCfg({ ...cfg, siem: { ...cfg.siem, syslog_protocol: e.target.value } })}
+              className="px-3 py-2 rounded bg-[#0a0d12] border border-[#2a3444] font-mono text-zinc-100"
+            >
+              <option value="udp">Syslog UDP (RFC 5424 + CEF)</option>
+              <option value="tcp">Syslog TCP (RFC 5424 + CEF)</option>
+            </select>
+          </div>
+          <input
+            value={cfg.siem?.webhook_url || ""}
+            onChange={(e) => setCfg({ ...cfg, siem: { ...cfg.siem, webhook_url: e.target.value } })}
+            placeholder="JSON Webhook / Splunk HEC URL (https://...)"
+            className="w-full px-3 py-2 rounded bg-[#0a0d12] border border-[#2a3444] font-mono text-zinc-100"
+          />
+        </div>
+      </Panel>
     </div>
   );
 }

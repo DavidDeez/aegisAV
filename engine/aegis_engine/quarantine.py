@@ -102,12 +102,22 @@ class QuarantineManager:
         if not vault_path.exists():
             raise IOError("Failed to persist quarantined container.")
 
-        try:
-            p.unlink()
-        except OSError as exc:
+        # Retry briefly on Windows if another scanner/indexer momentarily holds a read handle
+        last_err: OSError | None = None
+        for attempt in range(5):
+            try:
+                p.unlink()
+                last_err = None
+                break
+            except OSError as exc:
+                last_err = exc
+                if attempt < 4:
+                    import time
+                    time.sleep(0.15)
+        if last_err is not None:
             # Roll back vault file if we could not remove the original
             vault_path.unlink(missing_ok=True)
-            raise IOError(f"Failed to remove original file during quarantine: {exc}") from exc
+            raise IOError(f"Failed to remove original file during quarantine: {last_err}") from last_err
 
         record = QuarantineRecord(
             quarantine_id=qid,
