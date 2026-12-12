@@ -11,6 +11,7 @@ import {
   FileText,
   Settings,
   KeyRound,
+  Download,
 } from "lucide-react";
 import { aegisApi, setManualToken } from "./api/client";
 import { OverviewPage, ProtectionPage } from "./pages/OverviewAndProtection";
@@ -50,6 +51,45 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<any[]>([]);
   const [authError, setAuthError] = useState<string | null>(null);
   const [tokenInput, setTokenInput] = useState("");
+  const [releaseInfo, setReleaseInfo] = useState<{
+    downloadUrl: string;
+    version: string;
+    sizeMb: string | null;
+    isDirectExe: boolean;
+  }>({
+    downloadUrl: "https://github.com/DavidDeez/aegisAV/releases/latest",
+    version: "v1.0.0",
+    sizeMb: null,
+    isDirectExe: false,
+  });
+
+  useEffect(() => {
+    fetch("https://api.github.com/repos/DavidDeez/aegisAV/releases/latest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const assets: any[] = data.assets || [];
+        const exe = assets.find((a) => typeof a.name === "string" && a.name.toLowerCase().endsWith(".exe"));
+        if (exe?.browser_download_url) {
+          setReleaseInfo({
+            downloadUrl: exe.browser_download_url,
+            version: data.tag_name || "v1.0.0",
+            sizeMb: exe.size ? `${(exe.size / (1024 * 1024)).toFixed(1)} MB` : null,
+            isDirectExe: true,
+          });
+        } else if (data.html_url) {
+          setReleaseInfo({
+            downloadUrl: data.html_url,
+            version: data.tag_name || "v1.0.0",
+            sizeMb: null,
+            isDirectExe: false,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep fallback releases URL when offline
+      });
+  }, []);
 
   const poll = async () => {
     try {
@@ -128,29 +168,54 @@ export default function App() {
           <h1 className="text-sm font-semibold text-zinc-100">
             {NAV_ITEMS.find((n) => n.key === nav)?.label}
           </h1>
-          <div className="flex items-center gap-3 text-xs">
-            <span className={`w-2 h-2 rounded-full ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
-            <span className="text-zinc-400">{authError ? "Engine Disconnected / Auth Required" : "Sentinel Connected"}</span>
+          <div className="flex items-center gap-4 text-xs">
+            <a
+              href={releaseInfo.downloadUrl}
+              target={releaseInfo.isDirectExe ? undefined : "_blank"}
+              rel="noreferrer"
+              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold inline-flex items-center gap-1.5 transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download Windows .exe
+            </a>
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
+              <span className="text-zinc-400">{authError ? "Engine Disconnected" : "Sentinel Connected"}</span>
+            </div>
           </div>
         </header>
 
         <div className="flex-1 p-6 overflow-y-auto">
           {authError ? (
             <div className="max-w-2xl mx-auto mt-6 space-y-4">
-              <div className="p-5 rounded-md bg-[#0f1319] border border-[#1e2530] space-y-3">
-                <div className="flex items-center justify-between gap-4 border-b border-[#1e2530] pb-3">
+              <div className="p-5 rounded-md bg-[#0f1319] border border-[#1e2530] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1e2530] pb-4">
                   <div>
                     <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">LOCAL ENDPOINT AGENT • WINDOWS 10/11 X64</div>
                     <h2 className="text-base font-semibold text-zinc-100 mt-0.5">AEGIS AV — Autonomous Endpoint Guard</h2>
                   </div>
-                  <a
-                    href="https://github.com/DavidDeez/aegisAV"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-1.5 rounded bg-[#1a222d] hover:bg-[#242f3d] border border-[#2a3444] text-xs font-mono text-zinc-100 shrink-0"
-                  >
-                    github.com/DavidDeez/aegisAV
-                  </a>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={releaseInfo.downloadUrl}
+                      target={releaseInfo.isDirectExe ? undefined : "_blank"}
+                      rel="noreferrer"
+                      className="px-3.5 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white inline-flex items-center gap-2 transition"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>
+                        Download Installer ({releaseInfo.version}
+                        {releaseInfo.sizeMb ? ` • ${releaseInfo.sizeMb}` : ""})
+                      </span>
+                    </a>
+                    <a
+                      href="https://github.com/DavidDeez/aegisAV"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-2 rounded bg-[#1a222d] hover:bg-[#242f3d] border border-[#2a3444] text-xs font-mono text-zinc-200 shrink-0"
+                    >
+                      GitHub
+                    </a>
+                  </div>
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
                   AEGIS AV operates locally on <code className="text-zinc-200 font-mono">127.0.0.1:17842</code> using Hash, YARA (<code className="text-zinc-300">Neo23x0/signature-base</code>), LOLBAS (<code className="text-zinc-300">LOLBAS-Project</code>), Feodo/IPsum threat feeds, Static PE, Ransomware Defence, and Windows Defender integration.
