@@ -30,7 +30,15 @@ def get_default_data_dir() -> Path:
 
 
 def get_package_root() -> Path:
-    """Return the root directory of the engine package (contains rules/ and data/)."""
+    """Return the root directory of the engine package (contains rules/ and data/).
+
+    Supports both normal Python execution and PyInstaller frozen executables (sys._MEIPASS).
+    """
+    import sys
+
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass).resolve()
     return Path(__file__).resolve().parent.parent
 
 

@@ -9,6 +9,9 @@ engine/.venv/
 ui/node_modules/
 ui/dist/
 ui/src-tauri/target/
+ui/src-tauri/binaries/*.exe
+engine/dist_sidecar/
+engine/build_sidecar/
 
 # Local runtime state / secrets / logs / reports
 *.db

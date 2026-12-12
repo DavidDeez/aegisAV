@@ -2,7 +2,16 @@
 
 use serde::Serialize;
 use std::fs;
+use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Serialize)]
 struct IpcCredentials {
@@ -19,6 +28,43 @@ fn resolve_data_dir() -> PathBuf {
         return PathBuf::from(local_app_data).join("AEGIS_AV");
     }
     PathBuf::from("AEGIS_AV")
+}
+
+fn is_engine_running() -> bool {
+    let addr: SocketAddr = "127.0.0.1:17842".parse().unwrap();
+    TcpStream::connect_timeout(&addr, Duration::from_millis(250)).is_ok()
+}
+
+fn ensure_engine_started() {
+    if is_engine_running() {
+        return;
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(dir) = exe_path.parent() {
+            // Bundled Tauri externalBin sits beside the main executable as aegis-engine.exe
+            candidates.push(dir.join("aegis-engine.exe"));
+            candidates.push(dir.join("aegis-engine-x86_64-pc-windows-msvc.exe"));
+            candidates.push(dir.join("binaries").join("aegis-engine-x86_64-pc-windows-msvc.exe"));
+        }
+    }
+
+    for bin in candidates {
+        if bin.is_file() {
+            let mut cmd = Command::new(&bin);
+            cmd.arg("run")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            #[cfg(target_os = "windows")]
+            {
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            let _ = cmd.spawn();
+            break;
+        }
+    }
 }
 
 #[tauri::command]
@@ -38,6 +84,8 @@ fn get_ipc_credentials() -> IpcCredentials {
 }
 
 fn main() {
+    ensure_engine_started();
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![get_ipc_credentials])
         .run(tauri::generate_context!())

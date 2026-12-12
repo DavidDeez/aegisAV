@@ -18,7 +18,21 @@ A locally operated, offline-first Windows 10/11 (x64) antivirus and endpoint pro
 
 ## Quick Start
 
-### 1. Run the Security Engine
+### Option A: Standalone Windows `.exe` Installer (Zero Prerequisites)
+Download `AEGIS AV_*_x64-setup.exe` from the [GitHub Releases](https://github.com/DavidDeez/aegisAV/releases) page (built automatically by `.github/workflows/release-windows.yml` on `v*` tags or manual workflow dispatch). It bundles both the Tauri desktop console and the standalone `aegis-engine.exe` sidecar — no Python, Node, or Git required on the target laptop.
+
+To build the standalone `.exe` locally on Windows 10/11:
+```powershell
+cd engine
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe build_sidecar.py
+cd ..\ui
+npm ci
+npm run tauri build
+```
+
+### Option B: Run from Source (Developer Mode)
+#### 1. Run the Security Engine
 ```powershell
 cd engine
 python -m venv .venv
