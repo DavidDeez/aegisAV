@@ -44,6 +44,7 @@ from aegis_engine.sentinel.network_monitor import NetworkMonitor
 from aegis_engine.sentinel.persistence import PersistenceInspector
 from aegis_engine.sentinel.process_monitor import ProcessMonitor
 from aegis_engine.sentinel.ransomware import RansomwareDefender
+from aegis_engine.feeds import OpenSourceFeedSyncer
 from aegis_engine.threat_intel import ThreatIntelManager
 
 logger = logging.getLogger(__name__)
@@ -61,10 +62,13 @@ class AegisSentinel:
         self.defender = WindowsDefenderBridge()
         self.quarantine = QuarantineManager(paths.quarantine_dir, db)
         self.threat_intel = ThreatIntelManager(paths, db)
+        self.feed_syncer = OpenSourceFeedSyncer(paths, db)
 
         # Modular scanner layers
         self.hash_scanner = HashScanner(db)
-        self.yara_scanner = YaraScanner([paths.builtin_yara_dir, paths.ti_dir])
+        self.yara_scanner = YaraScanner(
+            [paths.builtin_yara_dir, paths.ti_dir, self.feed_syncer.yara_cache_dir]
+        )
         self.clamav_scanner = ClamAVScanner()
         self.static_pe_scanner = StaticPEScanner()
         self.heuristic_scanner = HeuristicScanner()
@@ -90,7 +94,7 @@ class AegisSentinel:
             protected_folders=config.protection.protected_folders,
             suspicious_extensions=self.threat_intel.suspicious_ransom_extensions or None,
         )
-        self.process_monitor = ProcessMonitor()
+        self.process_monitor = ProcessMonitor(lolbas_catalog=self.feed_syncer.load_lolbas_catalog())
         self.persistence = PersistenceInspector(db)
         self.network_monitor = NetworkMonitor(db)
         self.correlator = EventCorrelator(db)
@@ -309,6 +313,16 @@ class AegisSentinel:
 
     def _scheduled_scan(self, mode: ScanMode) -> None:
         self.scanner.start_scan(mode)
+
+    def sync_open_source_feeds(self) -> dict[str, Any]:
+        """Sync community YARA, LOLBAS, Feodo Tracker, and IPsum feeds and reload engines."""
+        res = self.feed_syncer.sync_all()
+        reloaded = self.yara_scanner.reload_rules()
+        lolbas = self.feed_syncer.load_lolbas_catalog()
+        self.process_monitor.set_lolbas_catalog(lolbas)
+        res["yara_rule_files_active"] = reloaded
+        res["lolbas_entries_active"] = len(lolbas)
+        return res
 
     def _scheduled_ti_refresh(self) -> None:
         self.yara_scanner.reload_rules()

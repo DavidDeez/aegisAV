@@ -66,10 +66,14 @@ SUSPICIOUS_CMDLINE_PATTERNS = [
 
 
 class ProcessMonitor:
-    """Inspects running Windows processes for suspicious ancestry and command-line patterns."""
+    """Inspects running Windows processes for suspicious ancestry, LOLBAS abuse, and command-line patterns."""
 
-    def __init__(self) -> None:
+    def __init__(self, lolbas_catalog: dict[str, dict[str, Any]] | None = None) -> None:
         self._alerted_pids: set[int] = set()
+        self.lolbas_catalog: dict[str, dict[str, Any]] = lolbas_catalog or {}
+
+    def set_lolbas_catalog(self, catalog: dict[str, dict[str, Any]]) -> None:
+        self.lolbas_catalog = catalog
 
     def list_processes(self, limit: int = 150) -> list[dict[str, Any]]:
         procs: list[dict[str, Any]] = []
@@ -126,10 +130,22 @@ class ProcessMonitor:
         parent_name = self._get_parent_name(info.get("ppid"))
         parent_l = (parent_name or "").lower()
 
-        # 1. Unusual parent-child spawn (e.g., Word/Excel spawning PowerShell/cmd)
-        if parent_l in SUSPICIOUS_PARENTS and name_l in SUSPICIOUS_CHILDREN:
-            reasons.append(f"Suspicious parent-child chain: {parent_name} -> {info.get('name')}")
+        # 1. Unusual parent-child spawn (e.g., Word/Excel spawning PowerShell/cmd or any LOLBAS binary)
+        lolbas_entry = self.lolbas_catalog.get(name_l)
+        if parent_l in SUSPICIOUS_PARENTS and (name_l in SUSPICIOUS_CHILDREN or lolbas_entry is not None):
+            mitre = ", ".join(lolbas_entry.get("mitre_ids", [])[:3]) if lolbas_entry else ""
+            suffix = f" [LOLBAS {mitre}]" if mitre else ""
+            reasons.append(f"Suspicious parent-child chain: {parent_name} -> {info.get('name')}{suffix}")
             highest = RiskCategory.HIGH_RISK
+
+        # 1b. LOLBAS binary invoked with remote HTTP/HTTPS URL in command line
+        if lolbas_entry and cmdline and ("http://" in cmdline.lower() or "https://" in cmdline.lower()):
+            cats = lolbas_entry.get("categories", [])
+            if any(c in ("Download", "Execute", "AWL Bypass") for c in cats):
+                mitre = ", ".join(lolbas_entry.get("mitre_ids", [])[:3])
+                reasons.append(f"LOLBAS binary '{info.get('name')}' invoked with remote URL ({mitre or 'LOLBAS'})")
+                if highest in (RiskCategory.CLEAN, RiskCategory.INFORMATIONAL):
+                    highest = RiskCategory.SUSPICIOUS
 
         # 2. Suspicious command-line patterns
         if cmdline:

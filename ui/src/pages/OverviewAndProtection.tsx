@@ -12,17 +12,17 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
   const state = overview.protection_state as string;
   const bannerStyle =
     state === "PROTECTED"
-      ? "from-emerald-950/60 to-[#11161d] border-emerald-500/40"
+      ? "bg-[#0f1319] border-l-4 border-l-emerald-500 border-[#1e2530]"
       : state === "AT_RISK"
-      ? "from-red-950/60 to-[#11161d] border-red-500/40"
-      : "from-amber-950/50 to-[#11161d] border-amber-500/40";
+      ? "bg-[#0f1319] border-l-4 border-l-red-500 border-[#1e2530]"
+      : "bg-[#0f1319] border-l-4 border-l-amber-500 border-[#1e2530]";
 
   const Icon = state === "PROTECTED" ? ShieldCheck : state === "AT_RISK" ? ShieldAlert : AlertTriangle;
   const iconColor = state === "PROTECTED" ? "text-emerald-400" : state === "AT_RISK" ? "text-red-400" : "text-amber-400";
 
   return (
-    <div className="space-y-6">
-      <div className={`rounded-xl border bg-gradient-to-r ${bannerStyle} p-6 flex items-start justify-between gap-4`}>
+    <div className="space-y-5">
+      <div className={`rounded-md border ${bannerStyle} p-5 flex items-start justify-between gap-4`}>
         <div className="flex items-start gap-4">
           <div className="p-3 rounded-xl bg-black/40 border border-white/10">
             <Icon className={`w-8 h-8 ${iconColor}`} />

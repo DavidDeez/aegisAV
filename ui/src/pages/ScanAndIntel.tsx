@@ -199,6 +199,7 @@ export function ScanCenterPage() {
 export function ThreatIntelPage() {
   const [ti, setTi] = useState<any>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const load = async () => setTi(await aegisApi.threatIntel());
 
@@ -212,42 +213,95 @@ export function ThreatIntelPage() {
     load();
   };
 
+  const syncFeeds = async () => {
+    setSyncing(true);
+    setMsg(null);
+    try {
+      const res = await aegisApi.syncThreatIntel();
+      const f = res.feeds || {};
+      setMsg(
+        `Synced open-source feeds — Neo23x0 YARA: ${f.neo23x0_yara?.ingested || 0} files, ` +
+          `LOLBAS: ${f.lolbas?.ingested || 0} binaries, ` +
+          `Feodo C2 IPs: ${f.feodo_tracker?.ingested || 0}, ` +
+          `IPsum L5+ IPs: ${f.stamparm_ipsum?.ingested || 0}.`
+      );
+      await load();
+    } catch (e: any) {
+      setMsg(`Sync failed: ${e.message}`);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {msg && <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-emerald-300">{msg}</div>}
+    <div className="space-y-5">
+      {msg && <div className="p-3 rounded-md bg-[#121720] border border-[#2a3444] text-xs font-mono text-emerald-300">{msg}</div>}
       <Panel
-        title="Local Threat Intelligence Database"
-        subtitle="Offline-capable IOCs, YARA signatures, ClamAV status, and advisory ML model metrics"
+        title="Local Threat Intelligence & Open-Source Feeds"
+        subtitle="Offline-capable SQLite IOCs synced from Neo23x0/signature-base, LOLBAS, abuse.ch Feodo Tracker, and stamparm/ipsum"
         action={
-          <button onClick={reloadYara} className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-100 flex items-center gap-1.5">
-            <RefreshCw className="w-3.5 h-3.5" /> Reload YARA Rules
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={syncFeeds}
+              disabled={syncing}
+              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
+              {syncing ? "Syncing Feeds..." : "Sync GitHub Feeds"}
+            </button>
+            <button onClick={reloadYara} className="px-3 py-1.5 rounded bg-[#1a222d] hover:bg-[#242f3d] border border-[#2a3444] text-xs text-zinc-200 flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5" /> Reload YARA
+            </button>
+          </div>
         }
       >
         {!ti ? (
           <p className="text-xs text-zinc-500">Loading threat intelligence...</p>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-lg bg-[#0d1117] border border-zinc-800">
-              <div className="text-zinc-400">SHA-256 Hashes</div>
-              <div className="text-lg font-bold text-white mt-1">{ti.summary?.ioc_counts?.sha256 || 0}</div>
-            </div>
-            <div className="p-3 rounded-lg bg-[#0d1117] border border-zinc-800">
-              <div className="text-zinc-400">Malicious IPs / Domains</div>
-              <div className="text-lg font-bold text-white mt-1">
-                {(ti.summary?.ioc_counts?.ip || 0) + (ti.summary?.ioc_counts?.domain || 0)}
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+              <div className="p-3 rounded bg-[#0a0d12] border border-[#1e2530]">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">SHA-256 Hashes</div>
+                <div className="text-lg font-mono font-semibold text-white mt-1 tabular-nums">{ti.summary?.ioc_counts?.sha256 || 0}</div>
+              </div>
+              <div className="p-3 rounded bg-[#0a0d12] border border-[#1e2530]">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">Malicious IPs / Domains</div>
+                <div className="text-lg font-mono font-semibold text-white mt-1 tabular-nums">
+                  {(ti.summary?.ioc_counts?.ip || 0) + (ti.summary?.ioc_counts?.domain || 0)}
+                </div>
+              </div>
+              <div className="p-3 rounded bg-[#0a0d12] border border-[#1e2530]">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">YARA Rule Files</div>
+                <div className="text-lg font-mono font-semibold text-emerald-400 mt-1 tabular-nums">{ti.summary?.yara_rule_files?.length || 0}</div>
+              </div>
+              <div className="p-3 rounded bg-[#0a0d12] border border-[#1e2530]">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">LOLBAS Binaries</div>
+                <div className="text-lg font-mono font-semibold text-sky-400 mt-1 tabular-nums">{ti.lolbas_count || 0}</div>
+              </div>
+              <div className="p-3 rounded bg-[#0a0d12] border border-[#1e2530]">
+                <div className="text-[10px] font-mono uppercase text-zinc-500">ClamAV Engine</div>
+                <div className={`text-sm font-mono font-semibold mt-1.5 ${ti.summary?.clamav_available ? "text-emerald-400" : "text-zinc-500"}`}>
+                  {ti.summary?.clamav_available ? "INSTALLED" : "OPTIONAL"}
+                </div>
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-[#0d1117] border border-zinc-800">
-              <div className="text-zinc-400">YARA Rule Files</div>
-              <div className="text-lg font-bold text-emerald-400 mt-1">{ti.summary?.yara_rule_files?.length || 0}</div>
-            </div>
-            <div className="p-3 rounded-lg bg-[#0d1117] border border-zinc-800">
-              <div className="text-zinc-400">ClamAV Engine</div>
-              <div className={`text-lg font-bold mt-1 ${ti.summary?.clamav_available ? "text-emerald-400" : "text-zinc-400"}`}>
-                {ti.summary?.clamav_available ? "Installed" : "Not Installed"}
+
+            {ti.community_sources && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                {ti.community_sources.map((src: any) => (
+                  <a
+                    key={src.name}
+                    href={src.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between px-3 py-2 rounded bg-[#0a0d12] border border-[#1e2530] hover:border-zinc-600 transition"
+                  >
+                    <span className="font-mono text-zinc-200">{src.name}</span>
+                    <span className="text-[11px] text-zinc-500">{src.type}</span>
+                  </a>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         )}
       </Panel>

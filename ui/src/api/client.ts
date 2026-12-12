@@ -90,6 +90,7 @@ export const aegisApi = {
     apiRequest<any>("/api/scans/file", { method: "POST", body: JSON.stringify({ file_path: filePath }) }),
   threats: () => apiRequest<any>("/api/threats"),
   threatIntel: () => apiRequest<any>("/api/threat-intel"),
+  syncThreatIntel: () => apiRequest<any>("/api/threat-intel/sync", { method: "POST" }),
   reloadYara: () => apiRequest<any>("/api/threat-intel/reload-yara", { method: "POST" }),
   processes: () => apiRequest<any>("/api/processes"),
   terminateProcess: (pid: number) =>

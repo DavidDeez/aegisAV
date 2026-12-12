@@ -608,8 +608,15 @@ class AegisDatabase:
     def upsert_ioc(
         self, ioc_type: str, value: str, threat_name: str, severity: str, source: str
     ) -> None:
+        self.upsert_iocs_bulk([(ioc_type, value, threat_name, severity, source)])
+
+    def upsert_iocs_bulk(self, items: list[tuple[str, str, str, str, str]]) -> int:
+        if not items:
+            return 0
+        ts = utc_now_iso()
+        rows = [(t, v.lower(), name, sev, src, ts) for t, v, name, sev, src in items]
         with self._lock:
-            self._conn.execute(
+            self._conn.executemany(
                 """
                 INSERT INTO threat_intel_iocs (ioc_type, value, threat_name, severity, source, added_at)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -619,9 +626,10 @@ class AegisDatabase:
                     source=excluded.source,
                     added_at=excluded.added_at
                 """,
-                (ioc_type, value.lower(), threat_name, severity, source, utc_now_iso()),
+                rows,
             )
             self._conn.commit()
+        return len(rows)
 
     def lookup_ioc(self, ioc_type: str, value: str) -> dict[str, Any] | None:
         with self._lock:

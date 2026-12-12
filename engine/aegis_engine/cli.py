@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("path", help="Path to file to scan")
 
     sub.add_parser("train-ml", help="Train and evaluate the local PE ML classifier")
+    sub.add_parser("sync-feeds", help="Sync real open-source GitHub feeds (Neo23x0 YARA, LOLBAS, Feodo, IPsum)")
     sub.add_parser("register-startup", help="Register AEGIS Sentinel logon task")
     sub.add_parser("unregister-startup", help="Remove AEGIS Sentinel logon task")
 
@@ -71,6 +72,17 @@ def main(argv: list[str] | None = None) -> int:
         paths = RuntimePaths()
         metrics = train_and_evaluate(paths.ml_dir)
         print(json.dumps(metrics, indent=2))
+        return 0
+
+    if args.command == "sync-feeds":
+        paths = RuntimePaths()
+        cfg = load_or_create_config(paths)
+        db = AegisDatabase(paths.db_path)
+        try:
+            sentinel = AegisSentinel(paths, cfg, db)
+            print(json.dumps(sentinel.sync_open_source_feeds(), indent=2))
+        finally:
+            db.close()
         return 0
 
     if args.command == "register-startup":

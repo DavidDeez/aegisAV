@@ -3,19 +3,19 @@ import React from "react";
 export function SeverityBadge({ level }: { level: string }) {
   const norm = (level || "CLEAN").toUpperCase();
   const styles: Record<string, string> = {
-    "CONFIRMED MALICIOUS": "bg-red-500/15 text-red-400 border-red-500/40",
-    "HIGH RISK": "bg-orange-500/15 text-orange-400 border-orange-500/40",
-    SUSPICIOUS: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-    INFORMATIONAL: "bg-sky-500/15 text-sky-300 border-sky-500/40",
-    CLEAN: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
-    PROTECTED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
-    DEGRADED: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-    AT_RISK: "bg-red-500/15 text-red-400 border-red-500/40",
+    "CONFIRMED MALICIOUS": "bg-red-500/10 text-red-400 border-red-500/40",
+    "HIGH RISK": "bg-orange-500/10 text-orange-400 border-orange-500/40",
+    SUSPICIOUS: "bg-amber-500/10 text-amber-300 border-amber-500/40",
+    INFORMATIONAL: "bg-sky-500/10 text-sky-300 border-sky-500/40",
+    CLEAN: "bg-emerald-500/10 text-emerald-400 border-emerald-500/35",
+    PROTECTED: "bg-emerald-500/10 text-emerald-400 border-emerald-500/35",
+    DEGRADED: "bg-amber-500/10 text-amber-300 border-amber-500/40",
+    AT_RISK: "bg-red-500/10 text-red-400 border-red-500/40",
   };
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-        styles[norm] || "bg-zinc-800 text-zinc-300 border-zinc-700"
+      className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider border ${
+        styles[norm] || "bg-zinc-900 text-zinc-400 border-zinc-700"
       }`}
     >
       {norm}
@@ -35,16 +35,16 @@ export function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl bg-[#11161d] border border-zinc-800/80 shadow-lg overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-zinc-800/70 flex items-center justify-between gap-4">
+    <section className="rounded-md bg-[#0f1319] border border-[#1e2530] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#1e2530] bg-[#121720] flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-zinc-100 tracking-wide">{title}</h3>
-          {subtitle && <p className="text-xs text-zinc-400 mt-0.5">{subtitle}</p>}
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">{title}</h3>
+          {subtitle && <p className="text-[11px] text-zinc-500 mt-0.5">{subtitle}</p>}
         </div>
         {action}
       </div>
-      <div className="p-5">{children}</div>
-    </div>
+      <div className="p-4">{children}</div>
+    </section>
   );
 }
 
@@ -66,10 +66,10 @@ export function StatCard({
     neutral: "text-zinc-100",
   }[tone];
   return (
-    <div className="rounded-xl bg-[#11161d] border border-zinc-800/80 p-4">
-      <div className="text-xs uppercase tracking-wider text-zinc-400 font-medium">{label}</div>
-      <div className={`text-2xl font-bold mt-1.5 ${accent}`}>{value}</div>
-      {sub && <div className="text-xs text-zinc-500 mt-1 truncate">{sub}</div>}
+    <div className="rounded-md bg-[#0f1319] border border-[#1e2530] p-4">
+      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">{label}</div>
+      <div className={`text-2xl font-mono font-semibold tabular-nums mt-1.5 ${accent}`}>{value}</div>
+      {sub && <div className="text-[11px] text-zinc-500 mt-1 truncate">{sub}</div>}
     </div>
   );
 }

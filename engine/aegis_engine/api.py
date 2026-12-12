@@ -236,12 +236,23 @@ def create_app(
                 yara_files=sentinel.yara_scanner.loaded_rule_files,
                 clamav_available=sentinel.clamav_scanner.available,
             ),
+            "lolbas_count": len(sentinel.process_monitor.lolbas_catalog),
+            "community_sources": [
+                {"name": "Neo23x0/signature-base", "type": "YARA Rules", "url": "https://github.com/Neo23x0/signature-base"},
+                {"name": "LOLBAS-Project/LOLBAS", "type": "Windows LOLBins Catalog", "url": "https://github.com/LOLBAS-Project/LOLBAS"},
+                {"name": "abuse.ch Feodo Tracker", "type": "Botnet C2 IP Blocklist", "url": "https://feodotracker.abuse.ch/"},
+                {"name": "stamparm/ipsum", "type": "High-Confidence Malicious IPs (L5+)", "url": "https://github.com/stamparm/ipsum"},
+            ],
             "ml_model": {
                 "available": sentinel.ml_scanner.available,
                 "metrics": sentinel.ml_scanner.metrics,
             },
             "iocs": db.list_iocs(limit=200),
         }
+
+    @app.post("/api/threat-intel/sync", dependencies=[Depends(verify_auth)])
+    def sync_threat_intel_feeds() -> dict[str, Any]:
+        return sentinel.sync_open_source_feeds()
 
     @app.post("/api/threat-intel/import", dependencies=[Depends(verify_auth)])
     def import_ti(req: ImportTIPackageRequest) -> dict[str, Any]:
