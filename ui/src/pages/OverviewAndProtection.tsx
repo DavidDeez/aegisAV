@@ -12,10 +12,10 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
   const state = overview.protection_state as string;
   const bannerStyle =
     state === "PROTECTED"
-      ? "bg-[#0f1319] border-l-4 border-l-emerald-500 border-[#1e2530]"
+      ? "bg-[#111418] border-l-2 border-l-emerald-400 border-white/[0.07]"
       : state === "AT_RISK"
-      ? "bg-[#0f1319] border-l-4 border-l-red-500 border-[#1e2530]"
-      : "bg-[#0f1319] border-l-4 border-l-amber-500 border-[#1e2530]";
+      ? "bg-[#111418] border-l-2 border-l-red-400 border-white/[0.07]"
+      : "bg-[#111418] border-l-2 border-l-amber-400 border-white/[0.07]";
 
   const Icon = state === "PROTECTED" ? ShieldCheck : state === "AT_RISK" ? ShieldAlert : AlertTriangle;
   const iconColor = state === "PROTECTED" ? "text-emerald-400" : state === "AT_RISK" ? "text-red-400" : "text-amber-400";
@@ -24,28 +24,35 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
     <div className="space-y-5">
       <div className={`rounded-md border ${bannerStyle} p-5 flex items-start justify-between gap-4`}>
         <div className="flex items-start gap-4">
-          <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-            <Icon className={`w-8 h-8 ${iconColor}`} />
+          <div className="p-2.5 rounded bg-white/[0.03] border border-white/[0.07]">
+            <Icon className={`w-6 h-6 ${iconColor}`} />
           </div>
           <div>
             <div className="flex items-center gap-3">
-              <h2 className="text-xl font-bold text-white">Endpoint Protection Status</h2>
+              <h2 className="text-base font-semibold text-neutral-100">Endpoint Protection</h2>
               <SeverityBadge level={state} />
             </div>
-            <p className="text-sm text-zinc-300 mt-1">{overview.status_headline}</p>
+            <p className="text-xs text-neutral-300 mt-1">{overview.status_headline}</p>
             {overview.warnings?.length > 0 && (
-              <ul className="mt-3 space-y-1 text-xs text-amber-300/90">
+              <ul className="mt-2.5 space-y-1 text-xs text-neutral-400">
                 {overview.warnings.map((w: string, i: number) => (
-                  <li key={i}>• {w}</li>
+                  <li key={i}>— {w}</li>
                 ))}
               </ul>
             )}
           </div>
         </div>
-        <div className="text-right text-xs text-zinc-400 shrink-0">
-          <div>Sentinel: <span className={overview.sentinel_running ? "text-emerald-400 font-semibold" : "text-red-400"}>{overview.sentinel_running ? "ACTIVE" : "STOPPED"}</span></div>
-          <div className="mt-1">{overview.compatibility?.windows_edition} (Build {overview.compatibility?.build_number})</div>
-          <div className="mt-1">Engine RAM: {overview.system_health?.aegis_memory_mb} MB</div>
+        <div className="text-right font-mono text-[11px] text-neutral-400 shrink-0 space-y-1">
+          <div>
+            SENTINEL:{" "}
+            <span className={overview.sentinel_running ? "text-emerald-400" : "text-red-400"}>
+              {overview.sentinel_running ? "ACTIVE" : "STOPPED"}
+            </span>
+          </div>
+          <div>
+            {overview.compatibility?.windows_edition} (Build {overview.compatibility?.build_number})
+          </div>
+          <div>ENGINE RAM: {overview.system_health?.aegis_memory_mb} MB</div>
         </div>
       </div>
 
@@ -53,34 +60,34 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
         <StatCard
           label="Detected Threats"
           value={overview.total_detections}
-          tone={overview.total_detections > 0 ? "amber" : "emerald"}
-          sub="Recorded in local SQLite"
+          tone={overview.total_detections > 0 ? "amber" : "neutral"}
+          sub="SQLite detection log"
         />
         <StatCard
-          label="Quarantined Items"
+          label="Quarantined"
           value={overview.quarantined_count}
           tone={overview.quarantined_count > 0 ? "red" : "neutral"}
-          sub="Isolated in neutered vault"
+          sub="Isolated vault containers"
         />
         <StatCard
           label="Last Scan"
-          value={overview.last_scan ? overview.last_scan.mode.toUpperCase() : "None"}
-          sub={overview.last_scan ? `${overview.last_scan.files_scanned} files (${overview.last_scan.status})` : "No scan completed yet"}
+          value={overview.last_scan ? overview.last_scan.mode.toUpperCase() : "NONE"}
+          sub={overview.last_scan ? `${overview.last_scan.files_scanned} files (${overview.last_scan.status})` : "No completed scan"}
         />
         <StatCard
-          label="Next Scheduled Scan"
-          value={overview.next_scheduled_scan ? new Date(overview.next_scheduled_scan).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Pending"}
-          sub={overview.next_scheduled_scan ? new Date(overview.next_scheduled_scan).toLocaleDateString() : "Scheduler initializing"}
+          label="Next Scheduled"
+          value={overview.next_scheduled_scan ? new Date(overview.next_scheduled_scan).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "PENDING"}
+          sub={overview.next_scheduled_scan ? new Date(overview.next_scheduled_scan).toLocaleDateString() : "Awaiting scheduler"}
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Panel title="Active Security Modules" subtitle="Real operational state (no simulated layers)">
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Panel title="Active Modules" subtitle="Live subsystem status">
+          <div className="grid grid-cols-2 gap-2 text-xs">
             {Object.entries(overview.modules || {}).map(([name, active]) => (
-              <div key={name} className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d1117] border border-zinc-800/80">
-                <span className="text-zinc-300 capitalize">{name.replace(/_/g, " ")}</span>
-                <span className={`font-semibold ${active ? "text-emerald-400" : "text-zinc-500"}`}>
+              <div key={name} className="flex items-center justify-between px-3 py-2 rounded bg-[#0B0D10] border border-white/[0.06]">
+                <span className="text-neutral-300 capitalize truncate pr-2">{name.replace(/_/g, " ")}</span>
+                <span className={`font-mono text-[10px] font-semibold ${active ? "text-emerald-400" : "text-neutral-600"}`}>
                   {active ? "ON" : "OFF"}
                 </span>
               </div>
@@ -89,15 +96,15 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
         </Panel>
 
         <div className="lg:col-span-2">
-          <Panel title="Live System Telemetry" subtitle="CPU & Memory usage (%)">
+          <Panel title="Endpoint Telemetry" subtitle="CPU and memory utilization (%)">
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={telemetry}>
-                  <XAxis dataKey="time" stroke="#52525b" fontSize={11} />
-                  <YAxis domain={[0, 100]} stroke="#52525b" fontSize={11} />
-                  <Tooltip contentStyle={{ backgroundColor: "#11161d", borderColor: "#27272a", fontSize: 12 }} />
-                  <Area type="monotone" dataKey="cpu" stroke="#10b981" fill="#10b981" fillOpacity={0.18} name="CPU %" />
-                  <Area type="monotone" dataKey="mem" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.12} name="Memory %" />
+                  <XAxis dataKey="time" stroke="#52525b" fontSize={10} tickLine={false} />
+                  <YAxis domain={[0, 100]} stroke="#52525b" fontSize={10} tickLine={false} />
+                  <Tooltip contentStyle={{ backgroundColor: "#111418", borderColor: "rgba(255,255,255,0.1)", fontSize: 11 }} />
+                  <Area type="monotone" dataKey="cpu" stroke="#10b981" strokeWidth={1.5} fill="#10b981" fillOpacity={0.14} name="CPU %" />
+                  <Area type="monotone" dataKey="mem" stroke="#a3a3a3" strokeWidth={1.5} fill="#a3a3a3" fillOpacity={0.07} name="Memory %" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -105,22 +112,22 @@ export function OverviewPage({ overview, events, telemetry }: { overview: any; e
         </div>
       </div>
 
-      <Panel title="Recent Security Events" subtitle="Correlated telemetry from AEGIS Sentinel">
+      <Panel title="Recent Events" subtitle="Correlated telemetry from AEGIS Sentinel">
         {events.length === 0 ? (
-          <p className="text-xs text-zinc-500">No security events recorded yet.</p>
+          <p className="text-xs font-mono text-neutral-500">No security events recorded.</p>
         ) : (
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {events.slice(0, 12).map((ev) => (
-              <div key={ev.event_id} className="flex items-start justify-between gap-4 p-3 rounded-lg bg-[#0d1117] border border-zinc-800/70 text-xs">
+              <div key={ev.event_id} className="flex items-start justify-between gap-4 p-3 rounded bg-[#0B0D10] border border-white/[0.06] text-xs">
                 <div>
                   <div className="flex items-center gap-2">
                     <SeverityBadge level={ev.severity} />
-                    <span className="font-semibold text-zinc-200">{ev.title}</span>
-                    <span className="text-zinc-500">[{ev.module}]</span>
+                    <span className="font-medium text-neutral-200">{ev.title}</span>
+                    <span className="font-mono text-[10px] text-neutral-500">[{ev.module}]</span>
                   </div>
-                  <p className="text-zinc-400 mt-1">{ev.description}</p>
+                  <p className="text-neutral-400 mt-1">{ev.description}</p>
                 </div>
-                <span className="text-zinc-500 shrink-0">{new Date(ev.timestamp).toLocaleTimeString()}</span>
+                <span className="font-mono text-[11px] text-neutral-500 shrink-0">{new Date(ev.timestamp).toLocaleTimeString()}</span>
               </div>
             ))}
           </div>

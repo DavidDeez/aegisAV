@@ -143,23 +143,23 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#090D16] text-slate-100">
-      {/* SOC Command Sidebar */}
-      <aside className="w-64 shrink-0 bg-[#0D1320] border-r border-white/[0.08] flex flex-col">
-        <div className="px-4 py-4 border-b border-white/[0.08] flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/35 flex items-center justify-center">
-            <Shield className="w-5 h-5 text-cyan-400" />
+    <div className="min-h-screen flex bg-[#0B0D10] text-neutral-100">
+      {/* Quiet Monochrome Navigation Rail */}
+      <aside className="w-60 shrink-0 bg-[#0E1115] border-r border-white/[0.07] flex flex-col">
+        <div className="px-4 h-14 border-b border-white/[0.07] flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded bg-white/[0.05] border border-white/[0.09] flex items-center justify-center">
+            <Shield className="w-4 h-4 text-emerald-400" />
           </div>
           <div>
-            <div className="text-sm font-bold tracking-wider text-slate-100">AEGIS AV</div>
-            <div className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Endpoint EDR Console</div>
+            <div className="text-xs font-mono font-semibold tracking-widest text-neutral-100">AEGIS AV</div>
+            <div className="text-[10px] text-neutral-500">Windows x64 EDR</div>
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-5 overflow-y-auto">
+        <nav className="flex-1 p-2.5 space-y-5 overflow-y-auto">
           {NAV_GROUPS.map(({ group, items }) => (
-            <div key={group} className="space-y-1">
-              <div className="px-3 text-[10px] font-mono font-semibold uppercase tracking-widest text-slate-500">
+            <div key={group} className="space-y-0.5">
+              <div className="px-2.5 pb-1 text-[10px] font-mono uppercase tracking-widest text-neutral-500">
                 {group}
               </div>
               {items.map(({ key, label, icon: Icon }) => {
@@ -169,18 +169,18 @@ export default function App() {
                   <button
                     key={key}
                     onClick={() => setNav(key)}
-                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 ${
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded text-xs font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/60 ${
                       active
-                        ? "bg-cyan-500/15 text-cyan-200 border border-cyan-500/35"
-                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100 border border-transparent"
+                        ? "bg-white/[0.08] text-white"
+                        : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200"
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className={`w-4 h-4 ${active ? "text-cyan-400" : "text-slate-500"}`} />
+                      <Icon className={`w-3.5 h-3.5 ${active ? "text-emerald-400" : "text-neutral-500"}`} />
                       <span>{label}</span>
                     </span>
                     {qCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-[10px] font-mono text-red-300 tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-[10px] font-mono text-red-300 tabular-nums">
                         {qCount}
                       </span>
                     )}
@@ -191,22 +191,32 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-white/[0.08] font-mono text-[10px] text-slate-400 space-y-0.5">
-          <div>IPC: 127.0.0.1:17842</div>
-          <div className="text-slate-500">OFFLINE-FIRST • ZERO SAAS</div>
+        <div className="px-4 py-3 border-t border-white/[0.07] font-mono text-[10px] text-neutral-500">
+          127.0.0.1:17842
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Workspace */}
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 px-6 border-b border-white/[0.08] bg-[#0D1320]/80 backdrop-blur flex items-center justify-between">
+        <header className="h-14 px-6 border-b border-white/[0.07] bg-[#0B0D10] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-sm font-semibold tracking-wide text-slate-100">
+            <h1 className="text-sm font-semibold text-neutral-100">
               {ALL_NAV_ITEMS.find((n) => n.key === nav)?.label}
             </h1>
             {overview?.protection_state && (
-              <span className="hidden sm:inline-block text-[10px] font-mono text-slate-400 border-l border-white/10 pl-3">
-                STATE: <strong className={overview.protection_state === "PROTECTED" ? "text-emerald-400" : overview.protection_state === "AT_RISK" ? "text-red-400" : "text-amber-300"}>{overview.protection_state}</strong>
+              <span className="hidden sm:inline-block text-[10px] font-mono text-neutral-500 border-l border-white/[0.08] pl-3">
+                STATUS:{" "}
+                <strong
+                  className={
+                    overview.protection_state === "PROTECTED"
+                      ? "text-emerald-400"
+                      : overview.protection_state === "AT_RISK"
+                      ? "text-red-400"
+                      : "text-amber-300"
+                  }
+                >
+                  {overview.protection_state}
+                </strong>
               </span>
             )}
           </div>
@@ -215,18 +225,15 @@ export default function App() {
               href={releaseInfo.downloadUrl}
               target={releaseInfo.isDirectExe ? undefined : "_blank"}
               rel="noreferrer"
-              className="px-3 py-1.5 rounded-md bg-cyan-600 hover:bg-cyan-500 text-white font-semibold inline-flex items-center gap-1.5 transition duration-150"
+              className="px-3 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-neutral-100 font-medium inline-flex items-center gap-1.5 transition duration-150"
             >
-              <Download className="w-3.5 h-3.5" />
-              Download Windows .exe
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              Windows Installer
             </a>
             <div className="flex items-center gap-2 font-mono text-[11px]">
-              <span className="relative flex h-2 w-2">
-                {!authError && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />}
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
-              </span>
-              <span className={authError ? "text-slate-400" : "text-emerald-300"}>
-                {authError ? "DISCONNECTED" : "SENTINEL LIVE"}
+              <span className={`w-1.5 h-1.5 rounded-full ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
+              <span className={authError ? "text-neutral-500" : "text-neutral-300"}>
+                {authError ? "OFFLINE" : "LIVE"}
               </span>
             </div>
           </div>

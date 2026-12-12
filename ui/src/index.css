@@ -4,32 +4,33 @@
 
 @layer base {
   body {
-    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-    background-color: #090d16;
-    color: #f1f5f9;
+    font-family: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background-color: #0b0d10;
+    color: #e6e8eb;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   code,
   pre,
   .font-mono {
-    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    font-family: "IBM Plex Mono", "Cascadia Code", Consolas, monospace;
   }
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #0b0d10;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+  background: #222730;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #323946;
 }
