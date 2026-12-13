@@ -12,21 +12,30 @@ from pydantic import BaseModel, Field
 
 
 def get_default_data_dir() -> Path:
-    """Return the AEGIS data directory.
+    """Return the AEGIS data directory across Windows, macOS, and Linux.
 
-    Uses AEGIS_DATA_DIR env var when set (useful for isolated tests),
-    otherwise %LOCALAPPDATA%\\AEGIS_AV (or %PROGRAMDATA%\\AEGIS_AV when running as SYSTEM).
+    Uses AEGIS_DATA_DIR env var when set (useful for isolated tests).
     """
     override = os.environ.get("AEGIS_DATA_DIR")
     if override:
         return Path(override).resolve()
 
-    username = os.environ.get("USERNAME", "").upper()
-    if username == "SYSTEM" or username.endswith("$"):
-        base = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData"))
-    else:
-        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-    return (base / "AEGIS_AV").resolve()
+    if os.name == "nt":
+        username = os.environ.get("USERNAME", "").upper()
+        if username == "SYSTEM" or username.endswith("$"):
+            base = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData"))
+        else:
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        return (base / "AEGIS_AV").resolve()
+
+    import sys
+
+    if sys.platform == "darwin":
+        return (Path.home() / "Library" / "Application Support" / "AEGIS_AV").resolve()
+
+    xdg = os.environ.get("XDG_DATA_HOME")
+    base = Path(xdg) if xdg else (Path.home() / ".local" / "share")
+    return (base / "aegis-av").resolve()
 
 
 def get_package_root() -> Path:
@@ -92,14 +101,21 @@ class AegisConfig(BaseModel):
         candidates = [
             home / "Downloads",
             home / "Desktop",
-            Path(os.environ.get("TEMP", str(home / "AppData" / "Local" / "Temp"))),
-            Path(os.environ.get("APPDATA", str(home / "AppData" / "Roaming")))
-            / "Microsoft"
-            / "Windows"
-            / "Start Menu"
-            / "Programs"
-            / "Startup",
         ]
+        if os.name == "nt":
+            candidates.extend(
+                [
+                    Path(os.environ.get("TEMP", str(home / "AppData" / "Local" / "Temp"))),
+                    Path(os.environ.get("APPDATA", str(home / "AppData" / "Roaming")))
+                    / "Microsoft"
+                    / "Windows"
+                    / "Start Menu"
+                    / "Programs"
+                    / "Startup",
+                ]
+            )
+        else:
+            candidates.append(Path(os.environ.get("TMPDIR", "/tmp")))
         return [str(p) for p in candidates if p.exists()]
 
     @classmethod

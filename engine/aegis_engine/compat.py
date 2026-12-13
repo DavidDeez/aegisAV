@@ -37,10 +37,13 @@ class CompatibilityReport(BaseModel):
 
 
 def is_user_admin() -> bool:
-    if os.name != "nt":
-        return False
+    if os.name == "nt":
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
     try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        return os.geteuid() == 0  # type: ignore[attr-defined]
     except Exception:
         return False
 
@@ -89,13 +92,10 @@ def check_compatibility() -> CompatibilityReport:
     os_name = platform.system()
     os_version = platform.version()
     arch = platform.machine()
-    is_64bit = sys.maxsize > 2**32 and arch.lower() in ("amd64", "x86_64")
+    is_64bit = sys.maxsize > 2**32 and arch.lower() in ("amd64", "x86_64", "arm64", "aarch64")
     build = get_windows_build_number()
 
-    if os_name != "Windows":
-        blockers.append(f"Unsupported OS '{os_name}'. AEGIS AV targets Windows 10/11 x64.")
-        edition = os_name
-    else:
+    if os_name == "Windows":
         edition = "Windows 11" if build >= WIN11_BUILD_THRESHOLD else "Windows 10"
         if build < MIN_SUPPORTED_WIN10_BUILD:
             blockers.append(
@@ -105,6 +105,21 @@ def check_compatibility() -> CompatibilityReport:
             warnings.append(
                 f"Windows 10 build {build} is an older feature release; some modern Defender/ETW features may be limited."
             )
+    elif os_name == "Darwin":
+        edition = f"macOS {platform.mac_ver()[0] or ''}".strip()
+        warnings.append(
+            "Running on macOS: Hash, YARA, ClamAV, Static PE, Heuristic, ML, Ransomware, Process, "
+            "LaunchAgents/LaunchDaemons persistence, Network, and SIEM modules are active. Windows Defender/ETW are Windows-only."
+        )
+    elif os_name == "Linux":
+        edition = f"Linux ({platform.release()})"
+        warnings.append(
+            "Running on Linux: Hash, YARA, ClamAV, Static PE, Heuristic, ML, Ransomware, Process, "
+            "systemd/autostart persistence, Network, and SIEM modules are active. Windows Defender/ETW are Windows-only."
+        )
+    else:
+        blockers.append(f"Unsupported OS '{os_name}'. AEGIS AV supports Windows 10/11, macOS, and Linux.")
+        edition = os_name
 
     if not is_64bit:
         blockers.append(f"64-bit x64 architecture required (detected: {arch}).")

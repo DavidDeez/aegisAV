@@ -15,6 +15,14 @@ PROTECTED_SYSTEM_ROOTS = (
     r"c:\windows\winsxs",
     r"c:\windows\boot",
     r"c:\windows\explorer.exe",
+    "/system",
+    "/usr/bin",
+    "/usr/sbin",
+    "/bin",
+    "/sbin",
+    "/boot",
+    "/lib",
+    "/lib64",
 )
 
 

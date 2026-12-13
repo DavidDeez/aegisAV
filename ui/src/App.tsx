@@ -71,17 +71,24 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<any[]>([]);
   const [authError, setAuthError] = useState<string | null>(null);
   const [tokenInput, setTokenInput] = useState("");
-  const [releaseInfo, setReleaseInfo] = useState<{
-    downloadUrl: string;
+  const [downloads, setDownloads] = useState<{
     version: string;
-    sizeMb: string | null;
-    isDirectExe: boolean;
+    windows: { url: string; sizeMb: string | null; direct: boolean };
+    macos: { url: string; sizeMb: string | null; direct: boolean };
+    linux: { url: string; sizeMb: string | null; direct: boolean };
   }>({
-    downloadUrl: "https://github.com/DavidDeez/aegisAV/releases/latest",
-    version: "v1.0.0",
-    sizeMb: null,
-    isDirectExe: false,
+    version: "v1.2.0",
+    windows: { url: "https://github.com/DavidDeez/aegisAV/releases/latest", sizeMb: null, direct: false },
+    macos: { url: "https://github.com/DavidDeez/aegisAV/releases/latest", sizeMb: null, direct: false },
+    linux: { url: "https://github.com/DavidDeez/aegisAV/releases/latest", sizeMb: null, direct: false },
   });
+
+  const detectedOs: "windows" | "macos" | "linux" =
+    typeof navigator !== "undefined" && /mac/i.test(navigator.userAgent)
+      ? "macos"
+      : typeof navigator !== "undefined" && /linux/i.test(navigator.userAgent)
+      ? "linux"
+      : "windows";
 
   useEffect(() => {
     fetch("https://api.github.com/repos/DavidDeez/aegisAV/releases/latest")
@@ -89,27 +96,34 @@ export default function App() {
       .then((data) => {
         if (!data) return;
         const assets: any[] = data.assets || [];
-        const exe = assets.find((a) => typeof a.name === "string" && a.name.toLowerCase().endsWith(".exe"));
-        if (exe?.browser_download_url) {
-          setReleaseInfo({
-            downloadUrl: exe.browser_download_url,
-            version: data.tag_name || "v1.0.0",
-            sizeMb: exe.size ? `${(exe.size / (1024 * 1024)).toFixed(1)} MB` : null,
-            isDirectExe: true,
-          });
-        } else if (data.html_url) {
-          setReleaseInfo({
-            downloadUrl: data.html_url,
-            version: data.tag_name || "v1.0.0",
-            sizeMb: null,
-            isDirectExe: false,
-          });
-        }
+        const fallback = data.html_url || "https://github.com/DavidDeez/aegisAV/releases/latest";
+        const findAsset = (exts: string[]) =>
+          assets.find((a) => typeof a.name === "string" && exts.some((e) => a.name.toLowerCase().endsWith(e)));
+
+        const toEntry = (asset: any) =>
+          asset?.browser_download_url
+            ? {
+                url: asset.browser_download_url,
+                sizeMb: asset.size ? `${(asset.size / (1024 * 1024)).toFixed(1)} MB` : null,
+                direct: true,
+              }
+            : { url: fallback, sizeMb: null, direct: false };
+
+        setDownloads({
+          version: data.tag_name || "v1.2.0",
+          windows: toEntry(findAsset([".exe", ".msi"])),
+          macos: toEntry(findAsset([".dmg"])),
+          linux: toEntry(findAsset([".appimage", ".deb"])),
+        });
       })
       .catch(() => {
         // Keep fallback releases URL when offline
       });
   }, []);
+
+  const primaryDownload = downloads[detectedOs];
+  const primaryLabel =
+    detectedOs === "macos" ? "macOS (.dmg)" : detectedOs === "linux" ? "Linux (.AppImage / .deb)" : "Windows (.exe)";
 
   const poll = async () => {
     try {
@@ -222,13 +236,13 @@ export default function App() {
           </div>
           <div className="flex items-center gap-4 text-xs">
             <a
-              href={releaseInfo.downloadUrl}
-              target={releaseInfo.isDirectExe ? undefined : "_blank"}
+              href={primaryDownload.url}
+              target={primaryDownload.direct ? undefined : "_blank"}
               rel="noreferrer"
               className="px-3 py-1.5 rounded bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-neutral-100 font-medium inline-flex items-center gap-1.5 transition duration-150"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400" />
-              Windows Installer
+              Download {primaryLabel}
             </a>
             <div className="flex items-center gap-2 font-mono text-[11px]">
               <span className={`w-1.5 h-1.5 rounded-full ${authError ? "bg-red-500" : "bg-emerald-400"}`} />
@@ -242,34 +256,49 @@ export default function App() {
         <div className="flex-1 p-6 overflow-y-auto">
           {authError ? (
             <div className="max-w-2xl mx-auto mt-6 space-y-4">
-              <div className="p-5 rounded-md bg-[#0f1319] border border-[#1e2530] space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1e2530] pb-4">
+              <div className="p-5 rounded-md bg-[#111418] border border-white/[0.07] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-4">
                   <div>
-                    <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">LOCAL ENDPOINT AGENT • WINDOWS 10/11 X64</div>
-                    <h2 className="text-base font-semibold text-zinc-100 mt-0.5">AEGIS AV — Autonomous Endpoint Guard</h2>
+                    <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">LOCAL ENDPOINT AGENT • WINDOWS • MACOS • LINUX</div>
+                    <h2 className="text-base font-semibold text-neutral-100 mt-0.5">AEGIS AV — Autonomous Endpoint Guard</h2>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <a
+                    href="https://github.com/DavidDeez/aegisAV"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-mono text-neutral-200 shrink-0"
+                  >
+                    GitHub ({downloads.version})
+                  </a>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    { key: "windows", label: "Windows x64", ext: ".exe installer", entry: downloads.windows },
+                    { key: "macos", label: "macOS Apple Silicon", ext: ".dmg bundle", entry: downloads.macos },
+                    { key: "linux", label: "Linux x64", ext: ".AppImage / .deb", entry: downloads.linux },
+                  ].map((item) => (
                     <a
-                      href={releaseInfo.downloadUrl}
-                      target={releaseInfo.isDirectExe ? undefined : "_blank"}
+                      key={item.key}
+                      href={item.entry.url}
+                      target={item.entry.direct ? undefined : "_blank"}
                       rel="noreferrer"
-                      className="px-3.5 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white inline-flex items-center gap-2 transition"
+                      className={`p-3 rounded border transition duration-150 flex flex-col justify-between gap-1 ${
+                        detectedOs === item.key
+                          ? "bg-emerald-500/10 border-emerald-500/40 hover:bg-emerald-500/15"
+                          : "bg-[#0B0D10] border-white/[0.08] hover:border-white/[0.18]"
+                      }`}
                     >
-                      <Download className="w-4 h-4" />
-                      <span>
-                        Download Installer ({releaseInfo.version}
-                        {releaseInfo.sizeMb ? ` • ${releaseInfo.sizeMb}` : ""})
-                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-neutral-100">{item.label}</span>
+                        <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      </div>
+                      <div className="text-[11px] font-mono text-neutral-400">
+                        {item.ext}
+                        {item.entry.sizeMb ? ` • ${item.entry.sizeMb}` : ""}
+                      </div>
                     </a>
-                    <a
-                      href="https://github.com/DavidDeez/aegisAV"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-2 rounded bg-[#1a222d] hover:bg-[#242f3d] border border-[#2a3444] text-xs font-mono text-zinc-200 shrink-0"
-                    >
-                      GitHub
-                    </a>
-                  </div>
+                  ))}
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
                   AEGIS AV operates locally on <code className="text-zinc-200 font-mono">127.0.0.1:17842</code> using Hash, YARA (<code className="text-zinc-300">Neo23x0/signature-base</code>), LOLBAS (<code className="text-zinc-300">LOLBAS-Project</code>), Feodo/IPsum threat feeds, Static PE, Ransomware Defence, and Windows Defender integration.

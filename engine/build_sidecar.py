@@ -1,12 +1,19 @@
-"""Build standalone aegis-engine.exe sidecar for Tauri 2 using PyInstaller.
+"""Build standalone aegis-engine sidecar for Tauri 2 across Windows, macOS, and Linux.
 
-Produces:
-  ui/src-tauri/binaries/aegis-engine-x86_64-pc-windows-msvc.exe
+Automatically selects the exact Rust/Tauri target triple for the host OS/architecture:
+  - Windows x64:        aegis-engine-x86_64-pc-windows-msvc.exe
+  - macOS Apple Silicon: aegis-engine-aarch64-apple-darwin
+  - macOS Intel:        aegis-engine-x86_64-apple-darwin
+  - Linux x64:          aegis-engine-x86_64-unknown-linux-gnu
+  - Linux arm64:        aegis-engine-aarch64-unknown-linux-gnu
 """
 
 from __future__ import annotations
 
+import os
+import platform
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -14,13 +21,36 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE_DIR = ROOT / "engine"
 BINARIES_DIR = ROOT / "ui" / "src-tauri" / "binaries"
-SIDECAR_NAME = "aegis-engine-x86_64-pc-windows-msvc"
+
+
+def detect_target_triple() -> tuple[str, str]:
+    """Return (target_triple, exe_suffix)."""
+    override = os.environ.get("TAURI_TARGET_TRIPLE")
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    ext = ".exe" if system == "windows" else ""
+    if override:
+        return override, ext
+
+    if system == "windows":
+        arch = "aarch64" if machine in ("arm64", "aarch64") else "x86_64"
+        return f"{arch}-pc-windows-msvc", ".exe"
+    if system == "darwin":
+        arch = "aarch64" if machine in ("arm64", "aarch64") else "x86_64"
+        return f"{arch}-apple-darwin", ""
+    if system == "linux":
+        arch = "aarch64" if machine in ("arm64", "aarch64") else "x86_64"
+        return f"{arch}-unknown-linux-gnu", ""
+    raise RuntimeError(f"Unsupported build platform: {system}/{machine}")
 
 
 def build() -> Path:
+    triple, ext = detect_target_triple()
+    sidecar_stem = f"aegis-engine-{triple}"
     BINARIES_DIR.mkdir(parents=True, exist_ok=True)
     dist_dir = ENGINE_DIR / "dist_sidecar"
     build_dir = ENGINE_DIR / "build_sidecar"
+    sep = os.pathsep  # ';' on Windows, ':' on macOS/Linux
 
     cmd = [
         sys.executable,
@@ -31,7 +61,7 @@ def build() -> Path:
         "--onefile",
         "--console",
         "--name",
-        SIDECAR_NAME,
+        sidecar_stem,
         "--distpath",
         str(dist_dir),
         "--workpath",
@@ -39,9 +69,9 @@ def build() -> Path:
         "--specpath",
         str(build_dir),
         "--add-data",
-        f"{ENGINE_DIR / 'rules'};rules",
+        f"{ENGINE_DIR / 'rules'}{sep}rules",
         "--add-data",
-        f"{ENGINE_DIR / 'data'};data",
+        f"{ENGINE_DIR / 'data'}{sep}data",
         "--hidden-import",
         "uvicorn.logging",
         "--hidden-import",
@@ -58,20 +88,24 @@ def build() -> Path:
         "sklearn.tree._classes",
         "--hidden-import",
         "yara",
+        "--hidden-import",
+        "yaml",
         str(ENGINE_DIR / "aegis_engine" / "entrypoint.py"),
     ]
 
-    print("[AEGIS] Building standalone sidecar:", " ".join(cmd))
+    print(f"[AEGIS] Building standalone sidecar for {triple}...")
     subprocess.run(cmd, cwd=str(ENGINE_DIR), check=True)
 
-    built_exe = dist_dir / f"{SIDECAR_NAME}.exe"
-    if not built_exe.is_file():
-        raise FileNotFoundError(f"Expected built executable not found: {built_exe}")
+    built_bin = dist_dir / f"{sidecar_stem}{ext}"
+    if not built_bin.is_file():
+        raise FileNotFoundError(f"Expected built sidecar not found: {built_bin}")
 
-    dest_exe = BINARIES_DIR / f"{SIDECAR_NAME}.exe"
-    shutil.copy2(built_exe, dest_exe)
-    print(f"[AEGIS] Sidecar ready: {dest_exe} ({dest_exe.stat().st_size / (1024 * 1024):.1f} MB)")
-    return dest_exe
+    dest_bin = BINARIES_DIR / f"{sidecar_stem}{ext}"
+    shutil.copy2(built_bin, dest_bin)
+    if ext == "":
+        dest_bin.chmod(dest_bin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    print(f"[AEGIS] Sidecar ready: {dest_bin} ({dest_bin.stat().st_size / (1024 * 1024):.1f} MB)")
+    return dest_bin
 
 
 if __name__ == "__main__":

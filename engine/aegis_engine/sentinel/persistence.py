@@ -50,10 +50,13 @@ class PersistenceInspector:
 
     def inspect_all(self) -> dict[str, Any]:
         items: list[dict[str, Any]] = []
-        items.extend(self._inspect_registry_run_keys())
-        items.extend(self._inspect_startup_folders())
-        items.extend(self._inspect_scheduled_tasks())
-        items.extend(self._inspect_wmi_subscriptions())
+        if os.name == "nt":
+            items.extend(self._inspect_registry_run_keys())
+            items.extend(self._inspect_startup_folders())
+            items.extend(self._inspect_scheduled_tasks())
+            items.extend(self._inspect_wmi_subscriptions())
+        else:
+            items.extend(self._inspect_unix_persistence())
 
         baseline = self.db.get_persistence_baseline()
         is_first_baseline = len(baseline) == 0
@@ -263,3 +266,41 @@ class PersistenceInspector:
             ]
         except Exception:
             return []
+
+    def _inspect_unix_persistence(self) -> list[dict[str, Any]]:
+        """Inspect macOS LaunchAgents/LaunchDaemons and Linux autostart/systemd/cron entries."""
+        import sys
+
+        results: list[dict[str, Any]] = []
+        home = Path.home()
+        if sys.platform == "darwin":
+            dirs = [
+                ("launch_agent", home / "Library" / "LaunchAgents"),
+                ("launch_agent", Path("/Library/LaunchAgents")),
+                ("launch_daemon", Path("/Library/LaunchDaemons")),
+            ]
+        else:
+            dirs = [
+                ("xdg_autostart", home / ".config" / "autostart"),
+                ("systemd_unit", Path("/etc/systemd/system")),
+                ("cron_job", Path("/etc/cron.d")),
+            ]
+
+        for category, folder in dirs:
+            if not folder.exists() or not folder.is_dir():
+                continue
+            try:
+                for p in sorted(folder.iterdir())[:60]:
+                    if p.is_file():
+                        results.append(
+                            {
+                                "item_key": f"{category}:{p}",
+                                "category": category,
+                                "location": str(folder),
+                                "name": p.name,
+                                "value": str(p),
+                            }
+                        )
+            except OSError:
+                continue
+        return results

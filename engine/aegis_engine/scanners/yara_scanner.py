@@ -65,9 +65,14 @@ class YaraScanner(ScannerPlugin):
         result = LayerResult(source=self.name)
         if not self.available or ctx.file_size == 0 or ctx.file_size > 50 * 1024 * 1024:
             return result
+        if ctx.extension in (".yar", ".yara"):
+            return result
 
         try:
-            matches = self._compiled.match(filepath=str(ctx.file_path), timeout=5)
+            if ctx.file_size <= len(ctx.head_bytes) and ctx.head_bytes:
+                matches = self._compiled.match(data=ctx.head_bytes, timeout=5)
+            else:
+                matches = self._compiled.match(filepath=str(ctx.file_path), timeout=5)
         except Exception as exc:
             logger.debug("YARA scan error on %s: %s", ctx.file_path, exc)
             return result

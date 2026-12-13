@@ -24,10 +24,41 @@ fn resolve_data_dir() -> PathBuf {
     if let Ok(override_dir) = std::env::var("AEGIS_DATA_DIR") {
         return PathBuf::from(override_dir);
     }
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        return PathBuf::from(local_app_data).join("AEGIS_AV");
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+            return PathBuf::from(local_app_data).join("AEGIS_AV");
+        }
+        return PathBuf::from("AEGIS_AV");
     }
-    PathBuf::from("AEGIS_AV")
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("AEGIS_AV");
+        }
+        return PathBuf::from("AEGIS_AV");
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            if !xdg.is_empty() {
+                return PathBuf::from(xdg).join("aegis-av");
+            }
+        }
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join(".local")
+                .join("share")
+                .join("aegis-av");
+        }
+        return PathBuf::from("aegis-av");
+    }
 }
 
 fn is_engine_running() -> bool {
@@ -43,10 +74,20 @@ fn ensure_engine_started() {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(dir) = exe_path.parent() {
-            // Bundled Tauri externalBin sits beside the main executable as aegis-engine.exe
-            candidates.push(dir.join("aegis-engine.exe"));
-            candidates.push(dir.join("aegis-engine-x86_64-pc-windows-msvc.exe"));
-            candidates.push(dir.join("binaries").join("aegis-engine-x86_64-pc-windows-msvc.exe"));
+            #[cfg(target_os = "windows")]
+            {
+                candidates.push(dir.join("aegis-engine.exe"));
+                candidates.push(dir.join("aegis-engine-x86_64-pc-windows-msvc.exe"));
+                candidates.push(dir.join("binaries").join("aegis-engine-x86_64-pc-windows-msvc.exe"));
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                candidates.push(dir.join("aegis-engine"));
+                candidates.push(dir.join("aegis-engine-aarch64-apple-darwin"));
+                candidates.push(dir.join("aegis-engine-x86_64-apple-darwin"));
+                candidates.push(dir.join("aegis-engine-x86_64-unknown-linux-gnu"));
+                candidates.push(dir.join("binaries").join("aegis-engine"));
+            }
         }
     }
 
